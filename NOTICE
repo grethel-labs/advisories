@@ -1,0 +1,13 @@
+advisories
+Copyright 2026 the advisories authors
+
+This product includes software and test data derived from osv-scalibr
+(https://github.com/google/osv-scalibr) and osv.dev
+(https://github.com/google/osv.dev), Copyright Google LLC, licensed under the
+Apache License, Version 2.0:
+
+- src/advisories/versions/ follows the version comparison algorithms of the
+  osv-scalibr "semantic" package.
+- tests/fixtures/versions/ contains its comparison tables, unchanged.
+- The matching rules in src/advisories/index.py follow the query logic of the
+  osv.dev API server.

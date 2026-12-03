@@ -1,0 +1,76 @@
+[project]
+name = "advisories"
+description = "Local mirror of OSV, CISA KEV and FIRST EPSS data with an OSV-compatible query API"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.13"
+dynamic = ["version"]
+dependencies = [
+    "fastapi>=0.115",
+    "httpx>=0.28",
+    "packageurl-python>=0.17",
+    "packaging>=25",
+    "prometheus-client>=0.22",
+    "uvicorn>=0.34",
+]
+
+[project.scripts]
+advisories = "advisories.cli:main"
+
+[project.urls]
+Repository = "https://github.com/grethel-labs/advisories"
+
+[dependency-groups]
+dev = [
+    "jsonschema>=4.23",
+    "mypy>=1.15",
+    "pytest>=8.3",
+    "pyyaml>=6.0",
+    "ruff>=0.9",
+    "types-pyyaml>=6.0",
+]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/advisories/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/advisories"]
+
+[tool.uv]
+# Only releases that have been public for at least two weeks are resolved.
+# Raise this date deliberately when updating dependencies.
+exclude-newer = "2026-11-18T00:00:00Z"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM", "RUF", "PT", "PL", "N", "A", "T20", "DTZ"]
+ignore = [
+    "PLR2004", # magic values are clearer inline in parsers
+    "PLR0911", "PLR0912", "PLR0913", "PLR0915", # version comparators are branchy by nature
+    "N818", # InvalidVersion mirrors the name used by packaging
+    "S101", # asserts are used in tests and for internal invariants
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "PLC0415", "T20"]
+"scripts/**" = ["T20", "S"]
+"src/advisories/cli.py" = ["T20"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["src", "tests"]
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

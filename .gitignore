@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Mirror data, downloads, bundles and local keys are never committed
+/data/
+*.db
+*.db-wal
+*.db-shm
+*.bundle
+.cache/
+
+# Editors
+.idea/
+.vscode/
