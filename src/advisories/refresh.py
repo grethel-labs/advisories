@@ -175,7 +175,8 @@ def refresh_kev(mirror: Mirror, fetcher: Fetcher, config: Config) -> str:
     known = mirror.feed("kev")
     validator = known.validator if known is not None and known.updated else None
     content, etag = fetcher.read(config.kev_url, MAX_KEV_BYTES, validator=validator)
-    if content is None:
+    # Not every host answers a conditional request with 304; the ETag is compared here as well.
+    if content is None or (etag is not None and etag == validator):
         mirror.note_feed("kev", None)
         return "current"
     rows, date = feeds.parse_kev(content)
@@ -187,7 +188,8 @@ def refresh_epss(mirror: Mirror, fetcher: Fetcher, config: Config) -> str:
     known = mirror.feed("epss")
     validator = known.validator if known is not None and known.updated else None
     content, etag = fetcher.read(config.epss_url, MAX_EPSS_DOWNLOAD, validator=validator)
-    if content is None:
+    # Not every host answers a conditional request with 304; the ETag is compared here as well.
+    if content is None or (etag is not None and etag == validator):
         mirror.note_feed("epss", None)
         return "current"
     rows, date = feeds.parse_epss(feeds.gunzip(content))
