@@ -33,8 +33,15 @@ from advisories.engine import (
 from advisories.keys import Key, KeyStore
 from advisories.limits import RateLimiter
 from advisories.metrics import Metrics
+from advisories.progress import read_progress
 from advisories.purl import InvalidPurl, UnmappedPurl, resolve_purl
-from advisories.report import InvalidRequest, build_report, items_from_list, lister
+from advisories.report import (
+    InvalidRequest,
+    TooManyPackages,
+    build_report,
+    items_from_list,
+    lister,
+)
 from advisories.store import Mirror, Source, View
 from advisories.timeutil import age_seconds, now_iso
 from advisories.upstream import Upstream, UpstreamError
@@ -390,6 +397,8 @@ class Service:
                     items = cyclonedx.items_from_bom(body, lister(view), limit)
                 else:
                     items = items_from_list(body, lister(view), limit)
+            except TooManyPackages as error:
+                raise ApiError(413, "too_many_packages", str(error)) from error
             except InvalidRequest as error:
                 raise ApiError(422, "invalid_body", str(error)) from error
             report = build_report(view, items, self.upstream)
@@ -469,9 +478,12 @@ class Service:
             if admin:
                 entry.update(attempted=feed.attempted, error=feed.error)
             feed_entries.append(entry)
+        progress = read_progress(self.config.work_dir)
         refresh: dict[str, Any] = {
-            "running": self.refresher.running(),
+            # also true for a refresh started with `advisories refresh` next to the server
+            "running": self.refresher.running() or progress is not None,
             "interval_seconds": self.config.refresh_interval,
+            "progress": progress,
         }
         status: dict[str, Any] = {
             "version": __version__,

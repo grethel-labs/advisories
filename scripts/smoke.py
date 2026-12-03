@@ -20,26 +20,72 @@ WIDGET = {"ecosystem": "npm", "name": "@scope/widget", "version": "1.2.0"}
 WIDGET_ID = "GHSA-0000-test-0008"
 
 
-def check(condition: bool, what: str, detail: Any = "") -> None:
+def check(condition: bool, what: str, detail: Any = "", *, quiet: bool = False) -> None:
     if not condition:
         print(f"FAILED: {what} {detail}", file=sys.stderr)
         raise SystemExit(1)
-    print(f"ok: {what}")
+    if not quiet:
+        print(f"ok: {what}")
 
 
 def wait_until_ready(client: httpx.Client, seconds: int) -> None:
+    """Wait for the first load. While it runs, /readyz says 503 and /healthz 200."""
     deadline = time.monotonic() + seconds
     last: Any = None
+    loading = 0
     while time.monotonic() < deadline:
         try:
             response = client.get("/readyz")
             last = response.text
             if response.status_code == 200:
+                if loading:
+                    print(
+                        f"ok: /readyz answered 503 and /healthz 200 {loading} time(s) "
+                        "before the data was loaded"
+                    )
+                else:
+                    print("note: the data was loaded before the first look at /readyz")
                 return
+            check(
+                response.status_code == 503, "/readyz answers 503 while loading", last, quiet=True
+            )
+            health = client.get("/healthz").status_code
+            check(health == 200, "/healthz answers 200 while loading", health, quiet=True)
+            loading += 1
         except httpx.HTTPError as error:
             last = error
-        time.sleep(1)
+        time.sleep(0.5)
     check(False, f"ready within {seconds} s", last)
+
+
+def check_loading(anonymous: httpx.Client, client: httpx.Client) -> None:
+    """A service whose first load has not succeeded yet: up, honest, and not ready."""
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            health = anonymous.get("/healthz")
+            break
+        except httpx.HTTPError as error:
+            if time.monotonic() > deadline:
+                check(False, "the service starts within 30 s", error)
+            time.sleep(0.5)
+    check(health.status_code == 200, "/healthz answers 200 before any data is loaded")
+    ready = anonymous.get("/readyz")
+    check(ready.status_code == 503, "/readyz answers 503 before the data is loaded", ready.text)
+    status = client.get("/v1/status")
+    check(status.status_code == 200, "the initial key is accepted before the data is loaded")
+    document = status.json()
+    loaded = [entry["name"] for entry in document["ecosystems"] if entry["loaded"]]
+    check(document["ready"] is False and not loaded, "/v1/status says nothing is loaded", loaded)
+    query = {"package": {"ecosystem": "npm", "name": "left-pad"}, "version": "1.0.0"}
+    answer = client.post("/v1/query", json=query)
+    check(answer.status_code == 503, "/v1/query answers 503 before the data is loaded")
+    report = client.post("/v1/report", json={"packages": [WIDGET]}).json()
+    check(
+        report["coverage"][0]["source"] == "none" and report["findings"] == [],
+        "/v1/report says that it cannot answer yet",
+        report["coverage"],
+    )
 
 
 def main() -> None:
@@ -47,12 +93,18 @@ def main() -> None:
     parser.add_argument("--url", required=True)
     parser.add_argument("--key", required=True)
     parser.add_argument("--wait", type=int, default=90, help="seconds to wait for the first load")
+    parser.add_argument(
+        "--loading", action="store_true", help="check a service that has no data yet, then stop"
+    )
     arguments = parser.parse_args()
     anonymous = httpx.Client(base_url=arguments.url, timeout=30)
     client = httpx.Client(
         base_url=arguments.url, timeout=30, headers={"Authorization": f"Bearer {arguments.key}"}
     )
 
+    if arguments.loading:
+        check_loading(anonymous, client)
+        return
     wait_until_ready(anonymous, arguments.wait)
     check(anonymous.get("/healthz").status_code == 200, "/healthz answers without a key")
     check(anonymous.get("/v1/status").status_code == 401, "/v1/status refuses without a key")

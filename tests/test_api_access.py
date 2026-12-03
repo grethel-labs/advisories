@@ -91,7 +91,7 @@ def test_status_shows_more_to_admin_keys(api: Api) -> None:
     assert plain["version"] == __version__
     assert plain["ready"] is True
     assert plain["upstream"] is False
-    assert plain["refresh"] == {"running": False, "interval_seconds": 21600}
+    assert plain["refresh"] == {"running": False, "interval_seconds": 21600, "progress": None}
     debian = next(entry for entry in plain["ecosystems"] if entry["name"] == "Debian")
     assert set(debian) == {"name", "loaded", "updated", "age_seconds", "records"}
     assert debian["records"] == 5

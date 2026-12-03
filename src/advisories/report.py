@@ -33,6 +33,10 @@ class InvalidRequest(ValueError):
     """The request body does not have the documented form."""
 
 
+class TooManyPackages(InvalidRequest):
+    """More packages than one request may hold; a client can send them in parts."""
+
+
 @dataclass(frozen=True)
 class Item:
     """One package of a report request."""
@@ -98,7 +102,7 @@ def items_from_list(body: dict[str, Any], existing: EcosystemLister, limit: int)
     if not isinstance(packages, list):
         raise InvalidRequest('the body needs a "packages" list or must be a CycloneDX BOM')
     if len(packages) > limit:
-        raise InvalidRequest(f"more than {limit} packages in one request")
+        raise TooManyPackages(f"more than {limit} packages in one request")
     items: list[Item] = []
     for position, entry in enumerate(packages):
         if not isinstance(entry, dict):

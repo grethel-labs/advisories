@@ -39,6 +39,7 @@ Every error has the body
 | 404 | `not_found` | unknown path or record |
 | 409 | `refresh_running` | a refresh is running already |
 | 413 | `body_too_large` | the body exceeds `max_body_bytes` (default 16 MiB) |
+| 413 | `too_many_packages` | `/v1/report`: more packages than `max_report_packages` (default 20,000) |
 | 415 | `unsupported_encoding` | the request body is compressed |
 | 422 | `invalid_body` | `/v1/report`: the body does not have the documented form |
 | 429 | `rate_limited` | more than `rate_limit_per_minute` requests for this key; `Retry-After` gives the seconds to wait |
@@ -185,7 +186,8 @@ Details the shape above leaves open:
   ecosystem for this kind of package URL), `unmapped:no-purl`,
   `unmapped:invalid-purl`, `unmapped:no-version`.
 - Identical request entries are counted and answered once.
-- At most 20,000 packages per request (`max_report_packages`).
+- At most 20,000 packages per request (`max_report_packages`). More are
+  refused with 413 `too_many_packages`; send them in several requests.
 - In the list form a `{purl}` entry may carry `version` when the purl has
   none. A package without version, an unknown field type or an unparseable
   purl makes the request invalid (422).
@@ -249,7 +251,7 @@ packages). KEV and EPSS are in `properties` named `advisories:kev:*` and
   "ready": true,
   "generated": "2026-12-03T10:15:00Z",
   "upstream": false,
-  "refresh": {"running": false, "interval_seconds": 21600},
+  "refresh": {"running": false, "interval_seconds": 21600, "progress": null},
   "ecosystems": [
     {"name": "Debian", "loaded": true, "updated": "2026-12-03T06:00:12Z", "age_seconds": 15288, "records": 78821}
   ],
@@ -259,6 +261,21 @@ packages). KEV and EPSS are in `properties` named `advisories:kev:*` and
   ]
 }
 ```
+
+While a refresh runs, `refresh.progress` says what it is doing:
+
+```json
+{"ecosystem": "Ubuntu", "number": 2, "of": 16, "phase": "import", "unit": "records", "done": 39000, "total": 78317}
+```
+
+`number` and `of` count the ecosystems of this refresh in the order of the
+configuration. `phase` is `download` (unit `bytes`), `import` (unit
+`records`) or `index` (the last step of a full load, without figures); `done`
+and `total` can be null. The figures are written about once a second. An
+incremental update of an ecosystem shows no progress of its own. During the
+first load, the share of ecosystems with `loaded: true` together with this
+object gives a progress figure; the ecosystems differ much in size (Ubuntu is
+two thirds of the download).
 
 With an admin key each ecosystem also has `packages`, `full_load`,
 `attempted`, `error`, `object_version` and `ecosystems`; each feed `attempted`

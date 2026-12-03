@@ -25,8 +25,9 @@ def adapter() -> dict[str, Any]:
 
 
 def test_adapter_matches_the_schema_of_opstend() -> None:
-    # adapter.schema.json is a copy of docs/reference/adapter.schema.json of OpsTend
-    # v0.35.2-9-gc0a5391.
+    # adapter.schema.json is a copy of docs/reference/adapter.schema.json of OpsTend at
+    # v0.37.4-3-gd382f72, the branch that adds the slot "vulnerability-data". It differs
+    # from the schema of v0.35.2-9-gc0a5391 only by that slot.
     schema = json.loads((OPSTEND / "adapter.schema.json").read_text("utf-8"))
     jsonschema.Draft202012Validator.check_schema(schema)
     jsonschema.validate(adapter(), schema, cls=jsonschema.Draft202012Validator)
@@ -44,7 +45,7 @@ def test_adapter_settings_are_settings_of_the_service() -> None:
     environment = {}
     for setting in document["settings"]:
         assert setting["env"] in known, setting
-        assert setting["service"] == "api"
+        assert setting["service"] == "server"
         if setting["type"] == "secret":
             assert "default" not in setting
         else:
@@ -52,7 +53,11 @@ def test_adapter_settings_are_settings_of_the_service() -> None:
     # the defaults of the adapter are a configuration the service accepts, and its own defaults
     assert load_config(env=environment) == Config()
     secrets = [setting for setting in document["settings"] if setting["type"] == "secret"]
-    assert [setting["env"] for setting in secrets] == ["ADVISORIES_INITIAL_KEY"]
+    # OpsTend looks the first key up under this setting name.
+    assert [(setting["name"], setting["env"]) for setting in secrets] == [
+        ("api_key", "ADVISORIES_INITIAL_KEY")
+    ]
+    assert secrets[0]["generate"] is True
 
 
 def test_adapter_describes_how_the_image_runs() -> None:
@@ -60,7 +65,11 @@ def test_adapter_describes_how_the_image_runs() -> None:
     (service,) = document["services"]
     assert IMAGE.fullmatch(service["image"]), service["image"]
     assert service["read_only"] is True
-    assert service["volumes"] == [{"name": "data", "path": "/data", "backup": True}]
+    # not in backups: the mirror can be downloaded again
+    assert service["volumes"] == [{"name": "data", "path": "/data", "backup": False}]
+    assert document["provides"] == ["vulnerability-data"]
+    text = (OPSTEND / "adapter.yaml").read_text("utf-8")
+    assert "Source: https://github.com/grethel-labs/advisories" in text
     assert service["ports"] == [{"container": 8080, "exposure": "lan"}]
     assert document["update"] == "minor"
     assert document["architectures"] == ["amd64", "arm64"]

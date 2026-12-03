@@ -14,7 +14,7 @@ from advisories.purl import (
     resolve_purl,
     source_rpm,
 )
-from advisories.report import MAX_TEXT, InvalidRequest, Item, Report
+from advisories.report import MAX_TEXT, Item, Report, TooManyPackages
 
 MEDIA_TYPE = "application/vnd.cyclonedx+json"
 SPEC_VERSION = "1.6"
@@ -81,7 +81,7 @@ def items_from_bom(bom: dict[str, Any], existing: EcosystemLister, limit: int) -
     packages that cannot be mapped to an OSV ecosystem are kept without a query."""
     components = _walk(bom.get("components"))
     if len(components) > limit:
-        raise InvalidRequest(f"more than {limit} components in one request")
+        raise TooManyPackages(f"more than {limit} components in one request")
     os_hint: OsHint | None = None
     for component in components:
         if component.get("type") == "operating-system":

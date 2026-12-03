@@ -13,7 +13,7 @@ import sqlite3
 import struct
 import zipfile
 import zlib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from itertools import groupby
 from pathlib import Path
@@ -21,6 +21,7 @@ from typing import Any, BinaryIO
 
 from advisories.ecosystems import base_of, match_name
 from advisories.index import Entry, build_group, decode_group, entry_from_affected
+from advisories.progress import Step
 from advisories.store import Generation, Mirror, deflate, inflate
 from advisories.summary import summarize
 from advisories.timeutil import now_iso, to_ns
@@ -86,6 +87,15 @@ def read_member(
     if zlib.crc32(content) != info.CRC:
         raise ArchiveError(f"{info.filename!r} fails its checksum")
     return packed, content
+
+
+def _count_members(path: Path) -> int:
+    """The number of records in the archive, for progress figures only."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return sum(1 for name in archive.namelist() if name.endswith(".json"))
+    except (zipfile.BadZipFile, OSError):
+        return 0
 
 
 def iter_archive(path: Path, limits: ArchiveLimits) -> Iterator[tuple[str, bytes, bytes]]:
@@ -225,10 +235,18 @@ def import_archive(
     object_version: str | None = None,
     limits: ArchiveLimits | None = None,
     as_of: str | None = None,
+    on_progress: Callable[[str, str | None], Step] | None = None,
 ) -> ImportResult:
-    """Load a per-ecosystem OSV archive as a new generation and publish it."""
+    """Load a per-ecosystem OSV archive as a new generation and publish it.
+
+    ``on_progress`` is told which phase begins (``import``, then ``index``) and
+    returns the function that takes the number of records done and their total.
+    """
     ordering = _ordering(source)
     limits = limits or ArchiveLimits()
+    step = on_progress("import", "records") if on_progress is not None else None
+    total = _count_members(archive) if step is not None else 0
+    done = 0
     work_dir.mkdir(parents=True, exist_ok=True)
     generation = mirror.begin_generation(source)
     stage = _Stage(work_dir / f"stage-{generation.source.id}.db")
@@ -238,6 +256,9 @@ def import_archive(
         batch: list[tuple[str, str, int, str, bytes]] = []
         size = 0
         for name, packed, content in iter_archive(archive, limits):
+            done += 1
+            if step is not None:
+                step(done, max(total, done))
             parsed = parse_record(source, content)
             if parsed is None:
                 skipped += 1
@@ -256,6 +277,8 @@ def import_archive(
                 batch, size = [], 0
         if batch:
             generation.add_records(batch)
+        if on_progress is not None:
+            on_progress("index", None)
         _write_groups(generation, ordering, stage)
         generation.publish(watermark=watermark, object_version=object_version, as_of=as_of)
     except BaseException:

@@ -5,19 +5,26 @@
 outbound access to the three data hosts only.
 
 What was checked: the file is valid against `adapter.schema.json`, a copy of
-`docs/reference/adapter.schema.json` of OpsTend v0.35.2-9-gc0a5391 (a test in
-this repository does that on every change), and OpsTend's own check for
-adapters written by a person (`opstend.builder.draft.check` of that version)
-reported no problems when it was run by hand. What was not done: the adapter
-was not installed on an OpsTend system.
+`docs/reference/adapter.schema.json` of OpsTend at v0.37.4-3-gd382f72, the
+branch that adds the slot `vulnerability-data` (a test in this repository does
+that on every change; the schema of v0.35.2 differs only by that slot).
+OpsTend's own check for adapters written by a person
+(`opstend.builder.draft.check`) reported no problems when it was run by hand
+with that branch, and the conditions of its
+`tests/test_vulnerability_data.py` for a vendored adapter hold: the slot, the
+secret setting `api_key` for `ADVISORIES_INITIAL_KEY`, the three outbound
+hosts, a volume outside the backups, an image named by digest and the
+`Source:` line. What was not done: the adapter was not installed on an OpsTend
+system.
 
 ## What it sets up
 
 | | |
 | --- | --- |
+| Slot | `provides: [vulnerability-data]` |
 | Image | `ghcr.io/grethel-labs/advisories`, pinned by tag and digest; user 10001, read-only root file system |
 | Port | 8080, HTTP, `exposure: lan` |
-| Volume | `data` at `/data`, in backups (the mirror can be rebuilt, the key hashes cannot) |
+| Volume | `data` at `/data`, not in backups: the mirror is downloaded again, the first key comes from the secret at every start |
 | Outbound | `storage.googleapis.com`, `www.cisa.gov`, `epss.empiricalsecurity.com` |
 | Resources | 2 CPUs, 1,024 MB memory, 8 GB disk |
 | Tests | `GET /healthz` answers 200 with `ok`; `GET /v1/status` without a key answers 401 |
@@ -32,14 +39,14 @@ and 554 MB for the largest report that was tried. Details are in
 
 ## The API key
 
-The setting `initial_key` is of type `secret` with `generate: true`: OpsTend
+The setting `api_key` is of type `secret` with `generate: true`: OpsTend
 makes up a value when none is given and passes it to the container as the
 environment variable `ADVISORIES_INITIAL_KEY`. At start the service installs
 it as the admin key named `initial` and stores only its hash. A client sends
 it as
 
 ```
-Authorization: Bearer <value of initial_key>
+Authorization: Bearer <value of api_key>
 ```
 
 A new value at the next start replaces the key. The value needs at least 24
@@ -47,7 +54,8 @@ characters and the service refuses to start with a shorter one; OpsTend
 v0.35.2 generates 48. Further keys for
 other clients are created inside the container with
 `advisories key add NAME [--scope admin]`; there is no adapter action for it,
-because actions take no arguments.
+because actions take no arguments. Such keys live in the volume, which is not
+backed up.
 
 ## What a client calls
 
@@ -64,21 +72,32 @@ Shapes and errors are in [docs/api.md](../../docs/api.md).
 
 ## Points to know
 
-- **Tag and digest.** The image reference has the form `…:0.1.0@sha256:…`.
-  OpsTend v0.35.2 keeps only the digest of such a reference when it reads the
-  adapter (`image_parts` in `workloads/registry.py`); its update check then
-  has no tag to compare and offers no newer versions, whatever `update` says.
-  With the tag alone (`ghcr.io/grethel-labs/advisories:0.1.0`) OpsTend finds
-  updates and pins the digest itself on deploy.
+- **Tag and digest.** The image reference has the form `…:0.1.0@sha256:…`;
+  OpsTend runs a system service only from an image named by digest. OpsTend
+  (v0.35.2 and v0.37.4) keeps only the digest of such a reference when it
+  reads the adapter (`image_parts` in `workloads/registry.py`); its update
+  check then has no tag to compare and offers no newer versions, whatever
+  `update` says. A new version reaches OpsTend with a new copy of this file.
 - **Plain HTTP on the LAN.** The port is opened with `exposure: lan` so that
   OpsTend and other clients can reach it; `internal` would allow only the
   application's own containers. The key then travels unencrypted inside the
   network. The service can serve TLS
   (`ADVISORIES_TLS_CERT_FILE`, `ADVISORIES_TLS_KEY_FILE`), but the adapter
   does not set it up.
-- **First start.** Until the first load is done, `/readyz` answers 503 and
-  queries answer 503 with `Retry-After`. The two tests of the adapter pass
-  before that.
+- **First start.** Until the first load is done, `/readyz` answers 503,
+  queries answer 503 with `Retry-After`, and `/v1/report` answers with
+  coverage `none`. `/healthz` answers 200 from the start, and the two tests of
+  the adapter pass before the data is there. `GET /v1/status` shows which
+  ecosystems are loaded and, in `refresh.progress`, what the running refresh
+  is doing.
+- **Package names.** Debian, Ubuntu and Alpine records are filed under source
+  package names. A list of installed binary packages (`dpkg-query -W`) finds
+  only the findings of packages whose binary and source names are equal;
+  `libssl3` is not found under `openssl`. Send the source package and its
+  version (`${source:Package}`, `${source:Version}` of dpkg; the origin of
+  apk), or a BOM that names them; see [docs/api.md](../../docs/api.md#package-urls).
+- **Large lists.** A request with more packages than the service allows
+  (20,000 by default) is refused with 413, like a body that is too large.
 - **Forwarding to api.osv.dev** is off and has no setting here: it would need
   `api.osv.dev` in the outbound list.
 - **Fewer ecosystems** (setting `ecosystems`) need less disk and time; without

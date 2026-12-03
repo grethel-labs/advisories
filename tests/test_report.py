@@ -219,10 +219,15 @@ def test_body_that_is_not_json(api: Api) -> None:
 def test_package_limit(make_api: ApiFactory) -> None:
     api = make_api(max_report_packages=2)
     entry = {"ecosystem": "npm", "name": "left-pad", "version": "1.0.0"}
-    assert report(api, {"packages": [entry] * 3}).status_code == 422
+    # 413, like a body that is too large: a client can send the packages in parts
+    refused = report(api, {"packages": [entry] * 3})
+    assert refused.status_code == 413
+    assert refused.json() == {
+        "error": {"code": "too_many_packages", "message": "more than 2 packages in one request"}
+    }
     assert report(api, {"packages": [entry] * 2}).status_code == 200
     bom = {"bomFormat": "CycloneDX", "components": [{"name": "x", "version": "1"}] * 3}
-    assert report(api, bom).status_code == 422
+    assert report(api, bom).status_code == 413
 
 
 def test_purl_with_separate_version(api: Api) -> None:
@@ -573,3 +578,20 @@ def test_findings_of_one_record_share_nothing_a_client_can_see(api: Api) -> None
         second = by_package["3.1.3"][vuln_id]
         for key in ("aliases", "cve", "summary", "kev", "epss", "references", "published"):
             assert first[key] == second[key]
+
+
+def test_a_sample_question_is_answered_under_the_ecosystem_that_was_asked(api: Api) -> None:
+    # A client proves that the service works by asking for a package with known findings
+    # and looking for the coverage entry of exactly that ecosystem.
+    answer = packages(api, {"ecosystem": "Debian:12", "name": "util-linux", "version": "2.38.1-5"})
+    assert answer["coverage"] == [
+        {
+            "ecosystem": "Debian:12",
+            "source": "mirror",
+            "updated": answer["coverage"][0]["updated"],
+            "packages": 1,
+        }
+    ]
+    assert answer["coverage"][0]["updated"] is not None
+    assert answer["findings"]
+    assert {finding["package"]["ecosystem"] for finding in answer["findings"]} == {"Debian:12"}

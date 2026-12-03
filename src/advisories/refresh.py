@@ -20,6 +20,7 @@ from advisories import feeds, log
 from advisories.config import Config
 from advisories.download import DownloadError, Fetcher, make_client
 from advisories.importer import ArchiveError, apply_changes, import_archive
+from advisories.progress import Progress
 from advisories.store import Mirror, Source
 from advisories.timeutil import age_seconds, to_ns
 
@@ -103,12 +104,24 @@ def changed_since(
     return changed, newest
 
 
-def _load_full(mirror: Mirror, fetcher: Fetcher, config: Config, name: str) -> None:
+def _load_full(
+    mirror: Mirror, fetcher: Fetcher, config: Config, name: str, progress: Progress | None = None
+) -> None:
     archive = config.work_dir / f"{name}.zip"
-    fetched = fetcher.fetch(source_url(config, name, "all.zip"), archive, config.max_download_bytes)
+    fetched = fetcher.fetch(
+        source_url(config, name, "all.zip"),
+        archive,
+        config.max_download_bytes,
+        progress.phase("download", "bytes") if progress is not None else None,
+    )
     try:
         result = import_archive(
-            mirror, name, fetched.path, work_dir=config.work_dir, object_version=fetched.version
+            mirror,
+            name,
+            fetched.path,
+            work_dir=config.work_dir,
+            object_version=fetched.version,
+            on_progress=progress.phase if progress is not None else None,
         )
     finally:
         archive.unlink(missing_ok=True)
@@ -154,17 +167,18 @@ def _load_changes(
 
 
 def refresh_source(
-    mirror: Mirror, fetcher: Fetcher, config: Config, name: str, *, full: bool = False
-) -> str:
+    mirror: Mirror, fetcher: Fetcher, config: Config, name: str, *, full: bool = False,
+    progress: Progress | None = None,
+) -> str:  # fmt: skip
     """Update one ecosystem. Returns ``full``, ``incremental`` or ``current``."""
     source = mirror.source(name)
     age = age_seconds(source.full_load)
     if full or not source.loaded or age is None or age > config.full_reload_interval:
-        _load_full(mirror, fetcher, config, name)
+        _load_full(mirror, fetcher, config, name, progress)
         return "full"
     found = changed_since(fetcher, config, source, config.incremental_max_records)
     if found is None:
-        _load_full(mirror, fetcher, config, name)
+        _load_full(mirror, fetcher, config, name, progress)
         return "full"
     count = _load_changes(mirror, fetcher, config, source, found)
     if count:
@@ -227,11 +241,14 @@ def run_refresh(
                 if name not in config.ecosystems:
                     mirror.remove_source(name)
                     log.event("ecosystem removed", ecosystem=name)
-            for name in config.ecosystems:
-                if only is not None and name not in only:
-                    continue
+            wanted = [name for name in config.ecosystems if only is None or name in only]
+            progress = Progress(config.work_dir, of=len(wanted))
+            for name in wanted:
+                progress.next_ecosystem(name)
                 try:
-                    outcome.results[name] = refresh_source(mirror, fetcher, config, name, full=full)
+                    outcome.results[name] = refresh_source(
+                        mirror, fetcher, config, name, full=full, progress=progress
+                    )
                 except (DownloadError, ArchiveError, httpx.HTTPError, OSError, ValueError) as error:
                     reason = f"{type(error).__name__}: {error}"
                     mirror.note_attempt(name, reason)
@@ -255,6 +272,7 @@ def run_refresh(
                         )
             mirror.checkpoint()
         finally:
+            Progress(config.work_dir).clear()
             client.close()
             mirror.close()
         log.event(

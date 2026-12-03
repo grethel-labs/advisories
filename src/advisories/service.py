@@ -106,10 +106,12 @@ class Refresher:
 
     def _schedule(self) -> None:
         next_at = time.monotonic() + self._due_in()
-        while not self._stop.wait(5.0):
+        while True:
             if time.monotonic() >= next_at and not self.running():
                 self.trigger()
                 next_at = time.monotonic() + self._config.refresh_interval
+            if self._stop.wait(5.0):
+                return
 
     def start(self) -> None:
         if self._config.refresh_interval > 0 and self._thread is None:

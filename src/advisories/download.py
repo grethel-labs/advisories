@@ -19,6 +19,7 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 
 from advisories import __version__
+from advisories.progress import Step
 
 MAX_REDIRECTS = 5
 ATTEMPTS = 4
@@ -115,7 +116,9 @@ class Fetcher:
                 problem = type(error).__name__
         raise DownloadError(f"{url}: {problem}")
 
-    def fetch(self, url: str, target: Path, max_bytes: int) -> Fetched:
+    def fetch(
+        self, url: str, target: Path, max_bytes: int, on_progress: Step | None = None
+    ) -> Fetched:
         """Download to ``target``. An interrupted download continues where it stopped.
 
         The partial file and a note of which object state it belongs to stay
@@ -159,6 +162,8 @@ class Fetcher:
                     if not resumed:
                         have = 0
                     note.write_text(json.dumps({"etag": response.headers.get("etag")}), "utf-8")
+                    length = response.headers.get("content-length", "")
+                    total = have + int(length) if length.isdigit() else None
                     with part.open("ab" if resumed else "wb") as stream:
                         # Written as it arrives, so that a dropped connection loses little.
                         for chunk in response.iter_bytes():
@@ -166,6 +171,8 @@ class Fetcher:
                             if have > max_bytes:
                                 raise DownloadError(f"{url}: larger than {max_bytes} bytes")
                             stream.write(chunk)
+                            if on_progress is not None:
+                                on_progress(have, total)
                     expected = _md5_of(response)
                     version = response.headers.get("x-goog-generation") or response.headers.get(
                         "etag"

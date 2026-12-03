@@ -5,10 +5,14 @@
 #
 # IMAGE is a local image reference, SITE a directory written by
 # scripts/make_fixture_site.py. Three containers share a network without a
-# route to the outside: one serves SITE over HTTP, one runs the service with a
-# read-only root file system, without capabilities and with one volume, and one
-# runs scripts/smoke.py against it. The service loads the fixtures with the
-# same code that loads the real data.
+# route to the outside: one serves the fixtures over HTTP, one runs the service
+# with a read-only root file system, without capabilities and with one volume,
+# and one runs scripts/smoke.py against it. The service loads the fixtures with
+# the same code that loads the real data.
+#
+# The fixtures appear only after a first look at the service: its first
+# refresh finds nothing, so it must be up and say that it is not ready; a
+# later refresh loads the data.
 set -euo pipefail
 
 image=$1
@@ -19,7 +23,11 @@ key="smoke-$(od -An -N20 -tx1 /dev/urandom | tr -d ' \n')"
 net=advisories-smoke
 hardening=(--read-only --cap-drop ALL --security-opt no-new-privileges --network "$net")
 
+live=$(mktemp -d)
+chmod 755 "$live"
+
 cleanup() {
+  rm -rf "$live"
   docker rm -f advisories-smoke-site advisories-smoke >/dev/null 2>&1 || true
   docker volume rm advisories-smoke-data >/dev/null 2>&1 || true
   docker network rm "$net" >/dev/null 2>&1 || true
@@ -29,20 +37,30 @@ cleanup
 
 docker network create --internal "$net" >/dev/null
 docker run -d --name advisories-smoke-site --network-alias site "${hardening[@]}" \
-  -v "$site":/site:ro --entrypoint python "$image" \
+  -v "$live":/site:ro --entrypoint python "$image" \
   -m http.server 8000 --directory /site >/dev/null
 docker run -d --name advisories-smoke --network-alias advisories "${hardening[@]}" \
   -v advisories-smoke-data:/data \
   -e ADVISORIES_INITIAL_KEY="$key" \
   -e ADVISORIES_ECOSYSTEMS="$ecosystems" \
+  -e ADVISORIES_REFRESH_INTERVAL=3s \
   -e ADVISORIES_OSV_BASE_URL=http://site:8000/osv \
   -e ADVISORIES_KEV_URL=http://site:8000/kev.json \
   -e ADVISORIES_EPSS_URL=http://site:8000/epss.csv.gz \
   "$image" >/dev/null
 
+smoke() {
+  docker run --rm "${hardening[@]}" -v "$scripts":/scripts:ro --entrypoint python "$image" \
+    /scripts/smoke.py --url http://advisories:8080 --key "$key" "$@"
+}
+
 status=0
-docker run --rm "${hardening[@]}" -v "$scripts":/scripts:ro --entrypoint python "$image" \
-  /scripts/smoke.py --url http://advisories:8080 --key "$key" || status=$?
+smoke --loading || status=$?
+if [ "$status" -eq 0 ]; then
+  cp -R "$site"/. "$live"/
+  chmod -R a+rX "$live"
+  smoke || status=$?
+fi
 
 echo "--- log of the service ---"
 docker logs advisories-smoke 2>&1 | tail -n 60
