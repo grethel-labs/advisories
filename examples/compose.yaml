@@ -1,0 +1,43 @@
+# advisories with Docker Compose or podman-compose.
+#
+#   mkdir -p secrets && openssl rand -hex 24 > secrets/initial_key
+#   chmod 644 secrets/initial_key   # the container user (10001) must be able to read it
+#   docker compose up -d
+#
+# The first start downloads about 1.4 GB and builds a mirror of about 2 GB in
+# the volume. Until that is done GET /readyz answers 503.
+services:
+  advisories:
+    image: ghcr.io/grethel-labs/advisories:0.1.0
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - advisories-data:/data
+    environment:
+      ADVISORIES_INITIAL_KEY_FILE: /run/secrets/initial_key
+      # ADVISORIES_ECOSYSTEMS: "Debian,Alpine,PyPI,npm"
+      # ADVISORIES_REFRESH_INTERVAL: 6h
+    secrets:
+      - initial_key
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1024M
+
+secrets:
+  initial_key:
+    file: ./secrets/initial_key
+
+volumes:
+  advisories-data:

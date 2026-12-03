@@ -182,6 +182,20 @@ def cargo_lock(text: str) -> list[Row]:
     ]
 
 
+def gemfile_lock(text: str) -> list[Row]:
+    return re.findall(r"^    ([A-Za-z0-9_.-]+) \(([0-9][^)\s]*)\)$", text, re.M)
+
+
+def composer_lock(text: str) -> list[Row]:
+    document = json.loads(text)
+    packages = document.get("packages", []) + document.get("packages-dev", [])
+    return [(package["name"], package["version"]) for package in packages]
+
+
+def nuget_props(text: str) -> list[Row]:
+    return re.findall(r'<PackageVersion Include="([^"]+)" Version="([^"]+)"', text)
+
+
 def gradle_verification(text: str) -> list[Row]:
     found = re.findall(r'<component group="([^"]+)" name="([^"]+)" version="([^"]+)"', text)
     return [(f"{group}:{name}", version) for group, name, version in found]
@@ -255,6 +269,39 @@ def main() -> None:
                 1500,
             ),
         ),
+        "almalinux-9": (
+            "AlmaLinux:9",
+            "binary packages of AlmaLinux 9.2 BaseOS, x86_64 repository metadata of "
+            "repo.almalinux.org/vault",
+            lambda: sample(
+                rpm_binaries(client, "https://repo.almalinux.org/vault/9.2/BaseOS/x86_64/os", work),
+                1500,
+            ),
+        ),
+        "redhat-9-as-rocky-9.2": (
+            "Red Hat:enterprise_linux:9::baseos",
+            "the binary packages of Rocky Linux 9.2 BaseOS (as in rocky-9) asked as Red Hat "
+            "Enterprise Linux 9 BaseOS packages; no package index of an old Red Hat release is "
+            "public, and Rocky Linux rebuilds the same versions",
+            lambda: sample(
+                rpm_binaries(
+                    client, "https://dl.rockylinux.org/vault/rocky/9.2/BaseOS/x86_64/os", work
+                ),
+                1500,
+            ),
+        ),
+        "suse-15-sp6-as-leap-15.6": (
+            "SUSE:Linux Enterprise Server 15 SP6",
+            "the source packages of openSUSE Leap 15.6 (as in opensuse-leap-15.6) asked as SUSE "
+            "Linux Enterprise Server 15 SP6 packages; the package index of SUSE Linux Enterprise "
+            "is not public, and Leap 15.6 shares most sources with it",
+            lambda: sample(
+                rpm_sources(
+                    client, "https://download.opensuse.org/distribution/leap/15.6/repo/oss", work
+                ),
+                1500,
+            ),
+        ),
         "opensuse-leap-15.6": (
             "openSUSE:Leap 15.6",
             "source packages of openSUSE Leap 15.6 (repo/oss), x86_64 repository metadata of "
@@ -287,6 +334,21 @@ def main() -> None:
             "crates.io",
             "Cargo.lock of rust-lang/rust at tag 1.60.0",
             lambda: cargo_lock(text(f"{raw}/rust-lang/rust/1.60.0/Cargo.lock")),
+        ),
+        "rubygems-mastodon": (
+            "RubyGems",
+            "Gemfile.lock of mastodon/mastodon at tag v4.2.0",
+            lambda: gemfile_lock(text(f"{raw}/mastodon/mastodon/v4.2.0/Gemfile.lock")),
+        ),
+        "packagist-matomo": (
+            "Packagist",
+            "composer.lock of matomo-org/matomo at tag 4.10.0",
+            lambda: composer_lock(text(f"{raw}/matomo-org/matomo/4.10.0/composer.lock")),
+        ),
+        "nuget-jellyfin": (
+            "NuGet",
+            "Directory.Packages.props of jellyfin/jellyfin at tag v10.9.0",
+            lambda: nuget_props(text(f"{raw}/jellyfin/jellyfin/v10.9.0/Directory.Packages.props")),
         ),
         "maven-elasticsearch": (
             "Maven",

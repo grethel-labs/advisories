@@ -1,0 +1,45 @@
+# Security
+
+## Reporting a vulnerability
+
+Please report privately: on the repository page, open **Security** and choose
+**Report a vulnerability**. If that button is missing, open an issue that says
+only that you have a security report, without details, and a maintainer
+arranges a private channel.
+
+Say which version or image digest you used, what you did and what happened.
+A request that shows the problem helps most.
+
+Supported is the latest release only. The project is in pre-release (0.x) and
+older releases are not patched.
+
+## What to expect from the service
+
+The measures and their limits are described in
+[docs/architecture.md](docs/architecture.md#what-the-service-defends-against).
+In short:
+
+- Every endpoint except `/healthz` and `/readyz` needs an API key. Keys are
+  stored as SHA-256 hashes.
+- The service connects only to its configured data hosts
+  (`storage.googleapis.com`, `www.cisa.gov`, `epss.empiricalsecurity.com`, and
+  `api.osv.dev` when forwarding is switched on). It never fetches a URL that
+  came in a request.
+- Downloaded archives and bundles are treated as untrusted input.
+- Without TLS settings the service speaks plain HTTP.
+
+## Checking a release
+
+Images are signed in the release workflow with cosign and the identity of
+that workflow. To check one:
+
+```sh
+cosign verify ghcr.io/grethel-labs/advisories:<version>@<digest> \
+  --certificate-identity https://github.com/grethel-labs/advisories/.github/workflows/release.yml@refs/tags/v<version> \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+Each release has a CycloneDX SBOM of the linux/amd64 image attached. The SBOM
+(`cosign verify-attestation --type cyclonedx`) and the build provenance
+(`gh attestation verify oci://ghcr.io/grethel-labs/advisories@<digest> --repo grethel-labs/advisories`)
+are also attached to the image.

@@ -1,0 +1,81 @@
+# Contributing
+
+## Set-up
+
+Python 3.13 and [uv](https://docs.astral.sh/uv/).
+
+```sh
+uv sync
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run pytest
+```
+
+CI runs exactly these, builds the image on amd64 and arm64, and starts it with
+the test fixtures (`scripts/image_smoke.sh`). All of it has to pass.
+
+## Rules
+
+- **Tests need no network.** Anything that talks to a real host belongs in
+  `scripts/`. Tests use the fixtures in `tests/fixtures/` and the stand-in for
+  the data hosts in `tests/helpers.py`.
+- **Version orderings follow osv.dev.** A change in `src/advisories/versions/`
+  or in the matching has to keep the tables in `tests/fixtures/versions/`
+  passing, and the differential test has to be run again
+  (`scripts/differential.py`, see below). Record the new result in
+  `docs/differential.md` and explain new differences in `docs/differences.md`.
+- **The API is documented in three places** that have to agree:
+  `docs/api.md`, the models in `src/advisories/schemas.py`, and
+  `docs/openapi.json`. After a change run
+  `uv run python scripts/export_openapi.py`; a test compares the file with the
+  running application.
+- **Few dependencies.** A new runtime dependency needs a reason in the pull
+  request. `uv.lock` is committed. `[tool.uv] exclude-newer` in
+  `pyproject.toml` keeps releases younger than two weeks out; move the date
+  forward on purpose when updating.
+- **No shell commands from the service**, no writes outside the data
+  directory, no fetching of URLs that came from a request or from data.
+- **Pin what CI uses.** Actions by commit with the release in a comment, base
+  images by digest. `tests/test_repository.py` checks it.
+- **Text.** English. Documentation states what is built and tested, and says
+  plainly what was not tried. No announcements of later work.
+- **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/).
+- Downloaded data, mirrors, bundles and keys are never committed. The data
+  directory is ignored by git.
+
+## Scripts
+
+| Script | Purpose | Network |
+| --- | --- | --- |
+| `scripts/differential.py` | Compare `/v1/querybatch` with api.osv.dev for the lists in `scripts/differential/` | api.osv.dev (cached, one request per second) |
+| `scripts/make_differential_fixtures.py` | Rebuild those lists from public package indexes and lock files | distribution mirrors, raw.githubusercontent.com |
+| `scripts/benchmark.py` | Time `/v1/report` against a running service | no |
+| `scripts/export_openapi.py` | Write `docs/openapi.json` | no |
+| `scripts/make_fixture_site.py`, `scripts/smoke.py`, `scripts/image_smoke.sh` | The image test of CI | no |
+| `scripts/release_notes.py` | Cut one version out of `CHANGELOG.md` | no |
+
+Running the differential test:
+
+```sh
+uv run advisories --data-dir data refresh
+uv run python scripts/differential.py --data-dir data --write docs/differential.md
+```
+
+## Releases
+
+Versions follow [Semantic Versioning](https://semver.org/). To release:
+
+1. Set `__version__` in `src/advisories/__init__.py` and add a section
+   `## X.Y.Z - YYYY-MM-DD` to `CHANGELOG.md`. Merge to `main` and wait for CI.
+2. Tag that commit `vX.Y.Z` and push the tag.
+
+The release workflow refuses a tag that does not equal `__version__`, runs the
+checks and the image test again, pushes the image for linux/amd64 and
+linux/arm64 to `ghcr.io/grethel-labs/advisories:X.Y.Z`, signs it with cosign
+(keyless), attaches a CycloneDX SBOM and a provenance attestation, and creates
+the GitHub release with the changelog section as notes. Versions below 1.0 and
+versions with a suffix are marked as pre-releases. There is no `latest` tag.
+
+After a release, update the image reference (tag and digest) in
+`integration/opstend/adapter.yaml` and `examples/compose.yaml`.

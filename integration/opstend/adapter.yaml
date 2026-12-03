@@ -1,0 +1,97 @@
+# OpsTend adapter for advisories. See README.md in this directory.
+id: advisories
+name: Advisories
+version: "0.1.0"
+description: >-
+  Answers which known vulnerabilities affect a list of packages, from a local
+  mirror of OSV, CISA KEV and FIRST EPSS data.
+category: security
+homepage: https://github.com/grethel-labs/advisories
+
+services:
+  - name: api
+    image: ghcr.io/grethel-labs/advisories:0.1.0
+    ports:
+      - {container: 8080, exposure: lan}
+    volumes:
+      - {name: data, path: /data, backup: true}
+    health: {kind: http, path: /healthz, port: 8080}
+    cpus: 2
+    memory_mb: 1024
+    user: "10001"
+    read_only: true
+
+settings:
+  - name: initial_key
+    label: API key for OpsTend
+    type: secret
+    generate: true
+    env: ADVISORIES_INITIAL_KEY
+    service: api
+    help: >-
+      Installed at the first start as the admin key named "initial". Clients
+      send it as "Authorization: Bearer <key>". At least 24 characters.
+  - name: ecosystems
+    label: Ecosystems to mirror
+    type: string
+    default: "Debian,Ubuntu,Alpine,Rocky Linux,AlmaLinux,Red Hat,SUSE,openSUSE,PyPI,npm,Go,crates.io,Maven,RubyGems,NuGet,Packagist"
+    env: ADVISORIES_ECOSYSTEMS
+    service: api
+    help: OSV ecosystem names, separated by commas. Fewer ecosystems need less disk and time.
+  - name: refresh_interval
+    label: Time between refreshes
+    type: string
+    default: 6h
+    env: ADVISORIES_REFRESH_INTERVAL
+    service: api
+    help: For example 30m, 6h or 1d. 0 switches the schedule off.
+
+resources: {cpus: 2, memory_mb: 1024, storage_gb: 8}
+
+network:
+  egress: allowlist
+  egress_hosts:
+    - storage.googleapis.com
+    - www.cisa.gov
+    - epss.empiricalsecurity.com
+
+tests:
+  - name: The service answers
+    service: api
+    port: 8080
+    path: /healthz
+    expect_status: [200]
+    expect_text: ok
+  - name: Calls without a key are refused
+    service: api
+    port: 8080
+    path: /v1/status
+    expect_status: [401]
+
+actions:
+  - id: refresh
+    label: Refresh the data now
+    help: Downloads what changed since the last refresh. Does nothing if a refresh is running.
+    service: api
+    command: [advisories, refresh]
+  - id: status
+    label: Show what the mirror holds
+    help: Lists every ecosystem with its number of records and the age of its data.
+    service: api
+    command: [advisories, status]
+  - id: list-keys
+    label: List the API keys
+    help: Shows names, scopes and state. Keys themselves are stored as hashes and cannot be shown.
+    service: api
+    command: [advisories, key, list]
+
+backup_paths: [/data]
+update: minor
+architectures: [amd64, arm64]
+notes:
+  - >-
+    The first start downloads about 1.4 GB and builds a mirror of about 2 GB;
+    until that is done /readyz answers 503 and queries answer 503.
+  - >-
+    The API key is the secret setting "API key for OpsTend". Further keys are
+    made inside the container with "advisories key add NAME".

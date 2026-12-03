@@ -191,6 +191,8 @@ Details the shape above leaves open:
   purl makes the request invalid (422).
 - The header `X-Advisories-Source` lists the sources used (`mirror`,
   `upstream`, `none`).
+- An answer with more than 2,000 findings is sent with chunked transfer
+  encoding, without `Content-Length`. The JSON document is the same.
 
 ### Package URLs
 
