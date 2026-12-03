@@ -55,4 +55,4 @@ def parse(version: str) -> tuple[Any, ...]:
     return (epoch, _component_key(upstream), _component_key(revision))
 
 
-ORDERING = Ordering("dpkg", parse, cmp)
+ORDERING = Ordering("dpkg", parse, cmp, native=True)

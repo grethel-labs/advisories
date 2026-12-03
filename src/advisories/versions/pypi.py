@@ -39,4 +39,4 @@ def parse(version: str) -> tuple[int, Any]:
         return (0, _legacy_key(text))
 
 
-ORDERING = Ordering("pypi", parse, cmp)
+ORDERING = Ordering("pypi", parse, cmp, native=True)

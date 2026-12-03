@@ -61,5 +61,5 @@ def parse_nuget(version: str) -> tuple[Any, ...]:
     return _parse(version, 4, lower=True)
 
 
-SEMVER = Ordering("semver", parse_semver, cmp)
-NUGET = Ordering("nuget", parse_nuget, cmp)
+SEMVER = Ordering("semver", parse_semver, cmp, native=True)
+NUGET = Ordering("nuget", parse_nuget, cmp, native=True)

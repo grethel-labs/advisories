@@ -64,6 +64,9 @@ ignore = [
 "tests/**" = ["S", "PLC0415", "T20"]
 "scripts/**" = ["T20", "S"]
 "src/advisories/cli.py" = ["T20"]
+# Table names in these two files are built from integers of the sources table, never from input.
+"src/advisories/store.py" = ["S608"]
+"src/advisories/importer.py" = ["S608"]
 
 [tool.mypy]
 python_version = "3.13"

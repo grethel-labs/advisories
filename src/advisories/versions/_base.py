@@ -39,3 +39,5 @@ class Ordering:
     name: str
     parse: Callable[[str], Any]
     compare: Callable[[Any, Any], int]
+    # True when parsed versions order themselves with ``<`` (faster to sort).
+    native: bool = False
