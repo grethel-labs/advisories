@@ -1,0 +1,313 @@
+{
+ "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.6",
+ "serialNumber": "urn:uuid:11111111-2222-4333-8444-555555555555",
+ "version": 1,
+ "metadata": {
+  "timestamp": "2026-12-01T00:00:00Z",
+  "tools": {
+   "components": [
+    {
+     "type": "application",
+     "author": "anchore",
+     "name": "syft",
+     "version": "v0.42.0-bogus"
+    }
+   ]
+  },
+  "component": {
+   "bom-ref": "0000000000000001",
+   "type": "container",
+   "name": "user-image-input",
+   "version": "sha256:0000"
+  }
+ },
+ "components": [
+  {
+   "bom-ref": "pkg:deb/ubuntu/libssl3t64@3.0.13-0ubuntu3?arch=amd64&distro=ubuntu-24.04&upstream=openssl&package-id=00000239d3cc477a",
+   "type": "library",
+   "name": "libssl3t64",
+   "version": "3.0.13-0ubuntu3",
+   "purl": "pkg:deb/ubuntu/libssl3t64@3.0.13-0ubuntu3?arch=amd64&distro=ubuntu-24.04&upstream=openssl",
+   "properties": [
+    {
+     "name": "syft:package:foundBy",
+     "value": "dpkg-db-cataloger"
+    },
+    {
+     "name": "syft:package:type",
+     "value": "deb"
+    },
+    {
+     "name": "syft:package:metadataType",
+     "value": "dpkg-db-entry"
+    },
+    {
+     "name": "syft:location:0:layerID",
+     "value": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+     "name": "syft:location:0:path",
+     "value": "/var/lib/placeholder"
+    },
+    {
+     "name": "syft:metadata:source",
+     "value": "openssl"
+    },
+    {
+     "name": "syft:metadata:installedSize",
+     "value": "6000"
+    }
+   ]
+  },
+  {
+   "bom-ref": "pkg:deb/ubuntu/openssl@3.0.13-0ubuntu3?arch=amd64&distro=ubuntu-24.04&package-id=000001dd1f4af9c4",
+   "type": "library",
+   "name": "openssl",
+   "version": "3.0.13-0ubuntu3",
+   "purl": "pkg:deb/ubuntu/openssl@3.0.13-0ubuntu3?arch=amd64&distro=ubuntu-24.04",
+   "properties": [
+    {
+     "name": "syft:package:foundBy",
+     "value": "dpkg-db-cataloger"
+    },
+    {
+     "name": "syft:package:type",
+     "value": "deb"
+    },
+    {
+     "name": "syft:package:metadataType",
+     "value": "dpkg-db-entry"
+    },
+    {
+     "name": "syft:location:0:layerID",
+     "value": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+     "name": "syft:location:0:path",
+     "value": "/var/lib/placeholder"
+    },
+    {
+     "name": "syft:metadata:installedSize",
+     "value": "2000"
+    }
+   ]
+  },
+  {
+   "bom-ref": "pkg:apk/alpine/musl-utils@1.2.5-r0?arch=x86_64&distro=alpine-3.20.3&upstream=musl&package-id=0000028c069e806f",
+   "type": "library",
+   "name": "musl-utils",
+   "version": "1.2.5-r0",
+   "purl": "pkg:apk/alpine/musl-utils@1.2.5-r0?arch=x86_64&distro=alpine-3.20.3&upstream=musl",
+   "properties": [
+    {
+     "name": "syft:package:foundBy",
+     "value": "apk-db-cataloger"
+    },
+    {
+     "name": "syft:package:type",
+     "value": "apk"
+    },
+    {
+     "name": "syft:package:metadataType",
+     "value": "apk-db-entry"
+    },
+    {
+     "name": "syft:location:0:layerID",
+     "value": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+     "name": "syft:location:0:path",
+     "value": "/var/lib/placeholder"
+    },
+    {
+     "name": "syft:metadata:originPackage",
+     "value": "musl"
+    }
+   ]
+  },
+  {
+   "bom-ref": "pkg:rpm/sles/libopenssl1_1@1.1.1l-150500.17.25.1?arch=x86_64&distro=sles-15.5&upstream=openssl-1_1-1.1.1l-150500.17.25.1.src.rpm&package-id=000003149c828e3c",
+   "type": "library",
+   "name": "libopenssl1_1",
+   "version": "1.1.1l-150500.17.25.1",
+   "purl": "pkg:rpm/sles/libopenssl1_1@1.1.1l-150500.17.25.1?arch=x86_64&distro=sles-15.5&upstream=openssl-1_1-1.1.1l-150500.17.25.1.src.rpm",
+   "properties": [
+    {
+     "name": "syft:package:foundBy",
+     "value": "rpm-db-cataloger"
+    },
+    {
+     "name": "syft:package:type",
+     "value": "rpm"
+    },
+    {
+     "name": "syft:package:metadataType",
+     "value": "rpm-db-entry"
+    },
+    {
+     "name": "syft:location:0:layerID",
+     "value": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+     "name": "syft:location:0:path",
+     "value": "/var/lib/placeholder"
+    },
+    {
+     "name": "syft:metadata:sourceRpm",
+     "value": "openssl-1_1-1.1.1l-150500.17.25.1.src.rpm"
+    }
+   ]
+  },
+  {
+   "bom-ref": "pkg:rpm/rhel/openssl-libs@3.0.7-25.el9_3?arch=x86_64&distro=rhel-9.4&epoch=1&upstream=openssl-3.0.7-25.el9_3.src.rpm&package-id=00000300375bde6b",
+   "type": "library",
+   "name": "openssl-libs",
+   "version": "3.0.7-25.el9_3",
+   "purl": "pkg:rpm/rhel/openssl-libs@3.0.7-25.el9_3?arch=x86_64&distro=rhel-9.4&epoch=1&upstream=openssl-3.0.7-25.el9_3.src.rpm",
+   "properties": [
+    {
+     "name": "syft:package:foundBy",
+     "value": "rpm-db-cataloger"
+    },
+    {
+     "name": "syft:package:type",
+     "value": "rpm"
+    },
+    {
+     "name": "syft:package:metadataType",
+     "value": "rpm-db-entry"
+    },
+    {
+     "name": "syft:location:0:layerID",
+     "value": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+     "name": "syft:location:0:path",
+     "value": "/var/lib/placeholder"
+    },
+    {
+     "name": "syft:metadata:sourceRpm",
+     "value": "openssl-3.0.7-25.el9_3.src.rpm"
+    },
+    {
+     "name": "syft:metadata:epoch",
+     "value": "1"
+    }
+   ]
+  },
+  {
+   "bom-ref": "pkg:golang/example.org/mod@v1.2.0?package-id=0000039840aace81",
+   "type": "library",
+   "name": "example.org/mod",
+   "version": "v1.2.0",
+   "purl": "pkg:golang/example.org/mod@v1.2.0",
+   "properties": [
+    {
+     "name": "syft:package:foundBy",
+     "value": "go-module-binary-cataloger"
+    },
+    {
+     "name": "syft:package:type",
+     "value": "golang"
+    },
+    {
+     "name": "syft:package:metadataType",
+     "value": "go-module-buildinfo-entry"
+    },
+    {
+     "name": "syft:location:0:layerID",
+     "value": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+     "name": "syft:location:0:path",
+     "value": "/var/lib/placeholder"
+    }
+   ]
+  },
+  {
+   "bom-ref": "pkg:deb/debian/package-2@2.0.1?package-id=000001f539be83bb",
+   "type": "library",
+   "name": "package-2",
+   "version": "2.0.1",
+   "purl": "pkg:deb/debian/package-2@2.0.1",
+   "properties": [
+    {
+     "name": "syft:package:foundBy",
+     "value": "dpkg-db-cataloger"
+    },
+    {
+     "name": "syft:package:type",
+     "value": "deb"
+    },
+    {
+     "name": "syft:package:metadataType",
+     "value": "dpkg-db-entry"
+    },
+    {
+     "name": "syft:location:0:layerID",
+     "value": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+     "name": "syft:location:0:path",
+     "value": "/var/lib/placeholder"
+    }
+   ]
+  },
+  {
+   "bom-ref": "2f52f617f1548337",
+   "type": "library",
+   "name": "package-1",
+   "version": "1.0.1",
+   "purl": "a-purl-1",
+   "properties": [
+    {
+     "name": "syft:package:foundBy",
+     "value": "the-cataloger-1"
+    },
+    {
+     "name": "syft:package:language",
+     "value": "python"
+    },
+    {
+     "name": "syft:package:type",
+     "value": "python"
+    }
+   ]
+  },
+  {
+   "bom-ref": "os:ubuntu@24.04",
+   "type": "operating-system",
+   "name": "ubuntu",
+   "version": "24.04",
+   "description": "Ubuntu 24.04 LTS",
+   "swid": {
+    "tagId": "ubuntu",
+    "name": "ubuntu",
+    "version": "24.04"
+   },
+   "properties": [
+    {
+     "name": "syft:distro:id",
+     "value": "ubuntu"
+    },
+    {
+     "name": "syft:distro:versionID",
+     "value": "24.04"
+    }
+   ]
+  },
+  {
+   "bom-ref": "0000000000000002",
+   "type": "file",
+   "name": "/etc/os-release",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+   ]
+  }
+ ]
+}

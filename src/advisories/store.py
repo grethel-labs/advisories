@@ -344,7 +344,9 @@ class Mirror:
     def __init__(self, path: Path, *, readonly: bool = False) -> None:
         self.path = path
         self.readonly = readonly
-        self._local = threading.local()
+        self._lock = threading.Lock()
+        self._idle: list[sqlite3.Connection] = []
+        self._closed = False
         self._writer: sqlite3.Connection | None = None
         if readonly:
             if not path.exists():
@@ -366,22 +368,24 @@ class Mirror:
 
     # --- reading ---
 
-    def _reader(self) -> sqlite3.Connection:
-        connection: sqlite3.Connection | None = getattr(self._local, "connection", None)
+    @contextmanager
+    def view(self) -> Iterator[View]:
+        """A read transaction: everything seen through it belongs to one state of the mirror."""
+        with self._lock:
+            connection = self._idle.pop() if self._idle else None
         if connection is None:
             connection = _connect(self.path, readonly=True)
             connection.execute("PRAGMA query_only=1")
-            self._local.connection = connection
-        return connection
-
-    @contextmanager
-    def view(self) -> Iterator[View]:
-        connection = self._reader()
         connection.execute("BEGIN")
         try:
             yield View(connection)
         finally:
             connection.execute("ROLLBACK")
+            with self._lock:
+                if self._closed:
+                    connection.close()
+                else:
+                    self._idle.append(connection)
 
     def sources(self) -> dict[str, Source]:
         with self.view() as view:
@@ -401,10 +405,11 @@ class Mirror:
         if self._writer is not None:
             self._writer.close()
             self._writer = None
-        connection: sqlite3.Connection | None = getattr(self._local, "connection", None)
-        if connection is not None:
-            connection.close()
-            self._local.connection = None
+        with self._lock:
+            self._closed = True
+            for connection in self._idle:
+                connection.close()
+            self._idle.clear()
 
     def ensure_sources(self, names: Iterable[str]) -> None:
         db = self.writer

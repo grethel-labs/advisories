@@ -1,0 +1,31 @@
+{
+ "schema_version": "1.7.3",
+ "id": "MAL-2099-0010",
+ "modified": "2026-11-01T10:00:00Z",
+ "published": "2026-10-01T10:00:00Z",
+ "summary": "Synthetic record: malicious package",
+ "database_specific": {
+  "severity": "HIGH"
+ },
+ "affected": [
+  {
+   "package": {
+    "ecosystem": "npm",
+    "name": "evil-widget"
+   },
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "0"
+      }
+     ]
+    }
+   ],
+   "versions": [
+    "0.0.1"
+   ]
+  }
+ ]
+}

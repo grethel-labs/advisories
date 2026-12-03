@@ -1,0 +1,1506 @@
+{
+  "components": {
+    "schemas": {
+      "Coverage": {
+        "properties": {
+          "ecosystem": {
+            "title": "Ecosystem",
+            "type": "string"
+          },
+          "packages": {
+            "title": "Packages",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "mirror",
+              "upstream",
+              "none"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "updated": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated"
+          }
+        },
+        "required": [
+          "ecosystem",
+          "source",
+          "updated",
+          "packages"
+        ],
+        "title": "Coverage",
+        "type": "object"
+      },
+      "EpssEntry": {
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "percentile": {
+            "title": "Percentile",
+            "type": "number"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "score",
+          "percentile",
+          "date"
+        ],
+        "title": "EpssEntry",
+        "type": "object"
+      },
+      "Error": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "Error",
+        "type": "object"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "code": {
+            "description": "Stable word for the kind of error.",
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorDetail",
+        "type": "object"
+      },
+      "Finding": {
+        "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "cve": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cve"
+          },
+          "epss": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EpssEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fixed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fixed",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kev": {
+            "$ref": "#/components/schemas/KevEntry"
+          },
+          "modified": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modified"
+          },
+          "package": {
+            "$ref": "#/components/schemas/FindingPackage"
+          },
+          "published": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published"
+          },
+          "references": {
+            "items": {
+              "type": "string"
+            },
+            "title": "References",
+            "type": "array"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "package",
+          "id",
+          "aliases",
+          "cve",
+          "summary",
+          "severity",
+          "fixed",
+          "kev",
+          "epss",
+          "references",
+          "published",
+          "modified"
+        ],
+        "title": "Finding",
+        "type": "object"
+      },
+      "FindingPackage": {
+        "properties": {
+          "ecosystem": {
+            "title": "Ecosystem",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "purl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purl"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ecosystem",
+          "name",
+          "version",
+          "purl"
+        ],
+        "title": "FindingPackage",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Health",
+        "type": "object"
+      },
+      "KevEntry": {
+        "properties": {
+          "date_added": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Added"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "listed": {
+            "title": "Listed",
+            "type": "boolean"
+          },
+          "ransomware": {
+            "title": "Ransomware",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "listed",
+          "date_added",
+          "due_date",
+          "ransomware"
+        ],
+        "title": "KevEntry",
+        "type": "object"
+      },
+      "OsvBatchAnswer": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/OsvBatchResult"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "title": "OsvBatchAnswer",
+        "type": "object"
+      },
+      "OsvBatchEntry": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "modified": {
+            "title": "Modified",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "modified"
+        ],
+        "title": "OsvBatchEntry",
+        "type": "object"
+      },
+      "OsvBatchResult": {
+        "properties": {
+          "next_page_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Page Token"
+          },
+          "vulns": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OsvBatchEntry"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vulns"
+          }
+        },
+        "title": "OsvBatchResult",
+        "type": "object"
+      },
+      "OsvError": {
+        "properties": {
+          "code": {
+            "description": "gRPC status code, as api.osv.dev returns it.",
+            "title": "Code",
+            "type": "integer"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "code",
+          "message"
+        ],
+        "title": "OsvError",
+        "type": "object"
+      },
+      "OsvVulnerabilityList": {
+        "properties": {
+          "next_page_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Page Token"
+          },
+          "vulns": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "OSV records, unmodified. Absent when there are none.",
+            "title": "Vulns"
+          }
+        },
+        "title": "OsvVulnerabilityList",
+        "type": "object"
+      },
+      "RefreshAnswer": {
+        "properties": {
+          "started": {
+            "title": "Started",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "started"
+        ],
+        "title": "RefreshAnswer",
+        "type": "object"
+      },
+      "ReportAnswer": {
+        "properties": {
+          "coverage": {
+            "items": {
+              "$ref": "#/components/schemas/Coverage"
+            },
+            "title": "Coverage",
+            "type": "array"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "generated": {
+            "title": "Generated",
+            "type": "string"
+          }
+        },
+        "required": [
+          "findings",
+          "coverage",
+          "generated"
+        ],
+        "title": "ReportAnswer",
+        "type": "object"
+      },
+      "Severity": {
+        "properties": {
+          "level": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical",
+              "unknown"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "source": {
+            "enum": [
+              "cvss_v4",
+              "cvss_v3",
+              "cvss_v2",
+              "database",
+              "ecosystem",
+              "none"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "vector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector"
+          }
+        },
+        "required": [
+          "level",
+          "score",
+          "vector",
+          "source"
+        ],
+        "title": "Severity",
+        "type": "object"
+      },
+      "StatusAnswer": {
+        "additionalProperties": true,
+        "properties": {
+          "ecosystems": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Ecosystems",
+            "type": "array"
+          },
+          "feeds": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Feeds",
+            "type": "array"
+          },
+          "generated": {
+            "title": "Generated",
+            "type": "string"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "refresh": {
+            "additionalProperties": true,
+            "title": "Refresh",
+            "type": "object"
+          },
+          "upstream": {
+            "title": "Upstream",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "ready",
+          "generated",
+          "upstream",
+          "refresh",
+          "ecosystems",
+          "feeds"
+        ],
+        "title": "StatusAnswer",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "description": "An API key (`advisories key add NAME`).",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "license": {
+      "identifier": "Apache-2.0",
+      "name": "Apache-2.0"
+    },
+    "summary": "Known vulnerabilities for lists of packages, from a local mirror of OSV data.",
+    "title": "advisories",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/healthz": {
+      "get": {
+        "description": "The process answers. No key needed.",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Healthz",
+        "tags": [
+          "state"
+        ]
+      }
+    },
+    "/metrics": {
+      "get": {
+        "description": "Prometheus / OpenMetrics text.",
+        "operationId": "metrics_metrics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/plain": {}
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No key, or a key that is not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Rate limit reached; see `Retry-After`."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Metrics",
+        "tags": [
+          "state"
+        ]
+      }
+    },
+    "/readyz": {
+      "get": {
+        "description": "Every configured ecosystem has data. No key needed.",
+        "operationId": "readyz_readyz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Data is still missing."
+          }
+        },
+        "summary": "Readyz",
+        "tags": [
+          "state"
+        ]
+      }
+    },
+    "/v1/query": {
+      "post": {
+        "description": "Records that affect one package version (OSV API v1).",
+        "operationId": "query_v1_query_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$defs": {
+                  "OsvPackage": {
+                    "properties": {
+                      "ecosystem": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "examples": [
+                          "Debian:12"
+                        ],
+                        "title": "Ecosystem"
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Name"
+                      },
+                      "purl": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "examples": [
+                          "pkg:pypi/django@4.2.1"
+                        ],
+                        "title": "Purl"
+                      }
+                    },
+                    "title": "OsvPackage",
+                    "type": "object"
+                  }
+                },
+                "properties": {
+                  "commit": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Answered only when forwarding to the OSV API is switched on.",
+                    "title": "Commit"
+                  },
+                  "package": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/OsvPackage"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "page_token": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Page Token"
+                  },
+                  "version": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Version"
+                  }
+                },
+                "title": "OsvQuery",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OsvVulnerabilityList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OsvError"
+                }
+              }
+            },
+            "description": "Invalid query."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No key, or a key that is not valid."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Body too large."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Rate limit reached; see `Retry-After`."
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OsvError"
+                }
+              }
+            },
+            "description": "Ecosystem not mirrored."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OsvError"
+                }
+              }
+            },
+            "description": "Ecosystem not loaded yet."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Query",
+        "tags": [
+          "osv"
+        ]
+      }
+    },
+    "/v1/querybatch": {
+      "post": {
+        "description": "Ids and modification times for many queries at once (OSV API v1).",
+        "operationId": "querybatch_v1_querybatch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$defs": {
+                  "OsvPackage": {
+                    "properties": {
+                      "ecosystem": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "examples": [
+                          "Debian:12"
+                        ],
+                        "title": "Ecosystem"
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Name"
+                      },
+                      "purl": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "examples": [
+                          "pkg:pypi/django@4.2.1"
+                        ],
+                        "title": "Purl"
+                      }
+                    },
+                    "title": "OsvPackage",
+                    "type": "object"
+                  },
+                  "OsvQuery": {
+                    "properties": {
+                      "commit": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Answered only when forwarding to the OSV API is switched on.",
+                        "title": "Commit"
+                      },
+                      "package": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/OsvPackage"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "page_token": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Page Token"
+                      },
+                      "version": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Version"
+                      }
+                    },
+                    "title": "OsvQuery",
+                    "type": "object"
+                  }
+                },
+                "properties": {
+                  "queries": {
+                    "items": {
+                      "$ref": "#/$defs/OsvQuery"
+                    },
+                    "title": "Queries",
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "queries"
+                ],
+                "title": "OsvBatchQuery",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OsvBatchAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OsvError"
+                }
+              }
+            },
+            "description": "Invalid query."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No key, or a key that is not valid."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Body too large."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Rate limit reached; see `Retry-After`."
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OsvError"
+                }
+              }
+            },
+            "description": "Ecosystem not mirrored."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OsvError"
+                }
+              }
+            },
+            "description": "Ecosystem not loaded yet."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Querybatch",
+        "tags": [
+          "osv"
+        ]
+      }
+    },
+    "/v1/refresh": {
+      "post": {
+        "description": "Start a refresh now. Admin scope.",
+        "operationId": "refresh_v1_refresh_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "full": {
+                    "default": false,
+                    "description": "Load every archive again.",
+                    "title": "Full",
+                    "type": "boolean"
+                  }
+                },
+                "title": "RefreshRequest",
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No key, or a key that is not valid."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not an admin key."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refresh is running already."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Rate limit reached; see `Retry-After`."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Refresh",
+        "tags": [
+          "state"
+        ]
+      }
+    },
+    "/v1/report": {
+      "post": {
+        "description": "Findings for a package list or a CycloneDX BOM, with KEV and EPSS.\n\nWith `Accept: application/vnd.cyclonedx+json` the answer is a CycloneDX\nBOM with `vulnerabilities`.",
+        "operationId": "report_v1_report_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$defs": {
+                  "ReportPackage": {
+                    "properties": {
+                      "ecosystem": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "examples": [
+                          "Debian:12"
+                        ],
+                        "title": "Ecosystem"
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "examples": [
+                          "openssl"
+                        ],
+                        "title": "Name"
+                      },
+                      "purl": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Purl"
+                      },
+                      "version": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "examples": [
+                          "3.0.11-1~deb12u2"
+                        ],
+                        "title": "Version"
+                      }
+                    },
+                    "title": "ReportPackage",
+                    "type": "object"
+                  }
+                },
+                "description": "A package list. A CycloneDX JSON BOM is accepted in its place.",
+                "properties": {
+                  "packages": {
+                    "items": {
+                      "$ref": "#/$defs/ReportPackage"
+                    },
+                    "title": "Packages",
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "packages"
+                ],
+                "title": "ReportRequest",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No key, or a key that is not valid."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Body too large."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid body."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Rate limit reached; see `Retry-After`."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Report",
+        "tags": [
+          "report"
+        ]
+      }
+    },
+    "/v1/status": {
+      "get": {
+        "description": "Age and size of the mirrored data. Keys with the admin scope see more.",
+        "operationId": "status_v1_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No key, or a key that is not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Rate limit reached; see `Retry-After`."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Status",
+        "tags": [
+          "state"
+        ]
+      }
+    },
+    "/v1/vulns/{vuln_id}": {
+      "get": {
+        "description": "One OSV record, unmodified (OSV API v1).",
+        "operationId": "vuln_v1_vulns__vuln_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vuln_id",
+            "required": true,
+            "schema": {
+              "title": "Vuln Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Vuln V1 Vulns  Vuln Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No key, or a key that is not valid."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OsvError"
+                }
+              }
+            },
+            "description": "Not held."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Rate limit reached; see `Retry-After`."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Vuln",
+        "tags": [
+          "osv"
+        ]
+      }
+    }
+  }
+}

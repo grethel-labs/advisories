@@ -1,0 +1,32 @@
+{
+ "schema_version": "1.7.3",
+ "id": "GO-2099-0011",
+ "modified": "2026-11-01T10:00:00Z",
+ "published": "2026-10-01T10:00:00Z",
+ "aliases": [
+  "CVE-2099-0011",
+  "GHSA-0000-test-0011"
+ ],
+ "summary": "Synthetic record: Go module",
+ "affected": [
+  {
+   "package": {
+    "ecosystem": "Go",
+    "name": "example.org/mod"
+   },
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "1.2.3"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

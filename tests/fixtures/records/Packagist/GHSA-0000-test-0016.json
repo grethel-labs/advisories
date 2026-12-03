@@ -1,0 +1,28 @@
+{
+ "schema_version": "1.7.3",
+ "id": "GHSA-0000-test-0016",
+ "modified": "2026-11-01T10:00:00Z",
+ "published": "2026-10-01T10:00:00Z",
+ "summary": "Synthetic record: Composer package",
+ "affected": [
+  {
+   "package": {
+    "ecosystem": "Packagist",
+    "name": "vendor/package"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "1.2.3"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

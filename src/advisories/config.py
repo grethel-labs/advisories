@@ -110,7 +110,7 @@ def _parse_bool(value: Any) -> bool:
 
 
 def _parse_list(value: Any) -> tuple[str, ...]:
-    items = value if isinstance(value, list) else str(value).split(",")
+    items = value if isinstance(value, (list, tuple)) else str(value).split(",")
     return tuple(item.strip() for item in items if str(item).strip())
 
 

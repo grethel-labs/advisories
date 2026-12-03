@@ -1,0 +1,26 @@
+{
+ "schema_version": "1.7.3",
+ "id": "GHSA-0000-test-0009",
+ "modified": "2026-11-01T10:00:00Z",
+ "published": "2026-10-01T10:00:00Z",
+ "summary": "Synthetic record: withdrawn",
+ "withdrawn": "2026-11-02T00:00:00Z",
+ "affected": [
+  {
+   "package": {
+    "ecosystem": "npm",
+    "name": "@scope/widget"
+   },
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "0"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

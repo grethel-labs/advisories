@@ -1,0 +1,86 @@
+{
+ "schema_version": "1.7.3",
+ "id": "SUSE-SU-2099:0006-1",
+ "modified": "2026-11-01T10:00:00Z",
+ "published": "2026-10-01T10:00:00Z",
+ "upstream": [
+  "CVE-2099-0006"
+ ],
+ "summary": "Security update for openssl-1_1",
+ "severity": [
+  {
+   "type": "CVSS_V4",
+   "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N"
+  },
+  {
+   "type": "CVSS_V3",
+   "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+  }
+ ],
+ "affected": [
+  {
+   "package": {
+    "ecosystem": "SUSE:Linux Enterprise Module for Basesystem 15 SP5",
+    "name": "openssl-1_1"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "1.1.1l-150500.17.28.2"
+      }
+     ]
+    }
+   ],
+   "ecosystem_specific": {
+    "binaries": [
+     {
+      "libopenssl1_1": "1.1.1l-150500.17.28.2"
+     }
+    ]
+   }
+  },
+  {
+   "package": {
+    "ecosystem": "SUSE:Linux Enterprise Server 15 SP5-LTSS",
+    "name": "openssl-1_1"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "1.1.1l-150500.17.40.1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "package": {
+    "ecosystem": "SUSE:Linux Enterprise Micro 5.5",
+    "name": "openssl-1_1"
+   },
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "1.1.1l-150500.17.28.2"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
