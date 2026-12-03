@@ -366,6 +366,7 @@ class Mirror:
             if row is None:
                 db.execute("INSERT INTO meta VALUES ('schema', ?)", (str(SCHEMA_VERSION),))
             elif int(row[0]) != SCHEMA_VERSION:
+                self.close()
                 raise MirrorError(
                     f"{path} has schema {row[0]}, this version needs {SCHEMA_VERSION}; "
                     "delete the file and refresh"
