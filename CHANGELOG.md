@@ -18,6 +18,10 @@ First pre-release.
 - Version ordering for Debian, Ubuntu, Alpine, RPM distributions, PyPI, npm,
   Go, crates.io, Maven, RubyGems, NuGet and Packagist.
 - API keys with `read` and `admin` scopes, stored as hashes.
+- `GET /v1/status` with the age of the data per ecosystem and feed and the
+  progress of a running refresh; `/healthz`, `/readyz`, `/metrics`,
+  `/openapi.json`.
+- An adapter manifest for OpsTend in `integration/opstend/`.
 - Optional forwarding of queries for ecosystems that are not mirrored to
   api.osv.dev (off by default).
 - Bundles for hosts without network access: `advisories bundle export` and

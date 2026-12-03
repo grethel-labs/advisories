@@ -23,17 +23,18 @@ key="smoke-$(od -An -N20 -tx1 /dev/urandom | tr -d ' \n')"
 net=advisories-smoke
 hardening=(--read-only --cap-drop ALL --security-opt no-new-privileges --network "$net")
 
-live=$(mktemp -d)
-chmod 755 "$live"
+live=""
 
 cleanup() {
-  rm -rf "$live"
+  if [ -n "$live" ]; then rm -rf "$live"; fi
   docker rm -f advisories-smoke-site advisories-smoke >/dev/null 2>&1 || true
   docker volume rm advisories-smoke-data >/dev/null 2>&1 || true
   docker network rm "$net" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 cleanup
+live=$(mktemp -d)
+chmod 755 "$live"
 
 docker network create --internal "$net" >/dev/null
 docker run -d --name advisories-smoke-site --network-alias site "${hardening[@]}" \

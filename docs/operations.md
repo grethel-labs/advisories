@@ -23,7 +23,7 @@ the prefix. The environment wins over the file.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `ADVISORIES_DATA_DIR` | `data` (`/data` in the image) | The only place the service writes: `mirror.db`, `keys.db`, `tmp/`, `refresh.lock` |
+| `ADVISORIES_DATA_DIR` | `data` (`/data` in the image) | The only place the service writes: `mirror.db`, `keys.db`, `refresh.lock`, and `tmp/` for downloads and the progress of a running refresh |
 | `ADVISORIES_HOST` | `127.0.0.1` (`0.0.0.0` in the image) | Address to listen on |
 | `ADVISORIES_PORT` | `8080` | Port to listen on |
 | `ADVISORIES_ECOSYSTEMS` | the sixteen listed in the README | OSV ecosystem names, separated by commas |
