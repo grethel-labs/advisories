@@ -5,10 +5,11 @@ Start the service on a loaded mirror, then:
     uv run python scripts/benchmark.py --url http://127.0.0.1:8080 --key KEY [--pid PID]
 
 The request holds the first 3,000 packages of scripts/differential/debian-12.tsv
-(source packages of Debian 12). It is sent once as a package list and once as
-a CycloneDX BOM, several times each; the first answer of each form is reported
-separately as "cold". With --pid (Linux) the memory of the server process is
-read from /proc before and after.
+(source packages of Debian 12); --list names another list of that directory.
+It is sent as a package list and, for Debian and Ubuntu lists, as a CycloneDX
+BOM, several times each; the first answer of each form is reported separately
+as "cold". With --pid (Linux) the memory of the server process is read from
+/proc before and after.
 """
 
 from __future__ import annotations
@@ -23,13 +24,13 @@ from urllib.parse import quote
 
 import httpx
 
-LIST = Path(__file__).parent / "differential" / "debian-12.tsv"
+LISTS = Path(__file__).parent / "differential"
 
 
-def packages(count: int) -> list[dict[str, str]]:
+def packages(name: str, count: int) -> list[dict[str, str]]:
     rows = [
         line.split("\t")
-        for line in LIST.read_text("utf-8").splitlines()
+        for line in (LISTS / f"{name}.tsv").read_text("utf-8").splitlines()
         if line and not line.startswith("#")
     ]
     return [
@@ -38,13 +39,18 @@ def packages(count: int) -> list[dict[str, str]]:
     ]
 
 
-def as_bom(entries: list[dict[str, str]]) -> dict[str, Any]:
+def as_bom(entries: list[dict[str, str]]) -> dict[str, Any] | None:
+    distribution, _, release = entries[0]["ecosystem"].partition(":")
+    if distribution not in ("Debian", "Ubuntu"):
+        return None
+    distro = f"{distribution.lower()}-{release.split(':')[0]}"
     components = [
         {
             "type": "library",
             "name": entry["name"],
             "version": entry["version"],
-            "purl": f"pkg:deb/debian/{entry['name']}@{quote(entry['version'])}?distro=debian-12",
+            "purl": f"pkg:deb/{distribution.lower()}/{entry['name']}@{quote(entry['version'])}"
+            f"?distro={distro}",
         }
         for entry in entries
     ]
@@ -87,19 +93,26 @@ def main() -> None:
     parser.add_argument("--url", required=True)
     parser.add_argument("--key", required=True)
     parser.add_argument("--pid", type=int, help="process id of the server, to read its memory")
+    parser.add_argument("--list", default="debian-12", help="package list to send")
     parser.add_argument("--packages", type=int, default=3000)
     parser.add_argument("--runs", type=int, default=6)
     arguments = parser.parse_args()
     client = httpx.Client(
         base_url=arguments.url, headers={"Authorization": f"Bearer {arguments.key}"}, timeout=300
     )
-    entries = packages(arguments.packages)
-    result: dict[str, Any] = {"packages": len(entries), "memory_before_mb": memory(arguments.pid)}
+    entries = packages(arguments.list, arguments.packages)
+    result: dict[str, Any] = {
+        "list_name": arguments.list,
+        "packages": len(entries),
+        "memory_before_mb": memory(arguments.pid),
+    }
     result["list"] = measure(client, {"packages": entries}, arguments.runs, "application/json")
-    result["bom"] = measure(client, as_bom(entries), arguments.runs, "application/json")
-    result["bom_to_cyclonedx"] = measure(
-        client, as_bom(entries), arguments.runs, "application/vnd.cyclonedx+json"
-    )
+    bom = as_bom(entries)
+    if bom is not None:
+        result["bom"] = measure(client, bom, arguments.runs, "application/json")
+        result["bom_to_cyclonedx"] = measure(
+            client, bom, arguments.runs, "application/vnd.cyclonedx+json"
+        )
     result["memory_after_mb"] = memory(arguments.pid)
     print(json.dumps(result, indent=2))
 

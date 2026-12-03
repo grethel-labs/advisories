@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
@@ -17,7 +19,7 @@ from advisories.engine import (
 from advisories.index import build_group, entry_from_affected, match_group
 from advisories.purl import EcosystemLister, InvalidPurl, UnmappedPurl, resolve_purl
 from advisories.severity import severity_of
-from advisories.store import View
+from advisories.store import RecordInfo, Source, View
 from advisories.summary import summarize
 from advisories.timeutil import now_iso
 from advisories.upstream import Upstream, UpstreamError
@@ -62,6 +64,16 @@ class Report:
 
     def as_json(self) -> dict[str, Any]:
         return {"findings": self.findings, "coverage": self.coverage, "generated": self.generated}
+
+    def chunks(self, size: int = 500) -> Iterator[bytes]:
+        """The JSON document of ``as_json`` in pieces, for answers too large to build at once."""
+        yield b'{"findings": ['
+        for start in range(0, len(self.findings), size):
+            part = self.findings[start : start + size]
+            text = ", ".join(json.dumps(finding, ensure_ascii=False) for finding in part)
+            yield (", " + text if start else text).encode()
+        rest = {"coverage": self.coverage, "generated": self.generated}
+        yield b"], " + json.dumps(rest, ensure_ascii=False).encode()[1:]
 
 
 def lister(view: View) -> EcosystemLister:
@@ -165,6 +177,24 @@ class _Builder:
         self._kev: dict[str, dict[str, Any]] = {}
         self._epss: dict[str, dict[str, Any] | None] = {}
         self._coverage: dict[str, dict[str, Any]] = {}
+        # A record that affects many packages of one request (a kernel CVE and twenty
+        # kernel flavours) is read and described once; its findings share the result.
+        self._infos: dict[tuple[str, str], RecordInfo | None] = {}
+        self._common: dict[tuple[str, str], tuple[Any, ...]] = {}
+        self._echo: dict[int, dict[str, Any]] = {}
+
+    def infos(self, source: Source, vuln_ids: list[str]) -> dict[str, RecordInfo]:
+        missing = [vuln_id for vuln_id in vuln_ids if (source.name, vuln_id) not in self._infos]
+        if missing:
+            found = self.view.record_info(source, missing)
+            for vuln_id in missing:
+                self._infos[source.name, vuln_id] = found.get(vuln_id)
+        out = {}
+        for vuln_id in vuln_ids:
+            info = self._infos[source.name, vuln_id]
+            if info is not None:
+                out[vuln_id] = info
+        return out
 
     def cover(self, item: Item, source: str, updated: str | None) -> None:
         entry = self._coverage.get(item.ecosystem)
@@ -201,7 +231,7 @@ class _Builder:
                     }
                     break
             self._kev[key] = entry
-        return dict(self._kev[key])
+        return self._kev[key]
 
     def _epss_of(self, cves: list[str]) -> dict[str, Any] | None:
         key = "\t".join(cves)
@@ -213,29 +243,44 @@ class _Builder:
                 if best is None
                 else {"score": best.score, "percentile": best.percentile, "date": self.epss_date}
             )
-        cached = self._epss[key]
-        return None if cached is None else dict(cached)
+        return self._epss[key]
 
     def add(
         self, item: Item, vuln_id: str, summary: dict[str, Any], modified: str | None,
         fixed: list[str],
     ) -> None:  # fmt: skip
         assert item.query is not None
-        aliases = [alias for alias in summary.get("a") or [] if isinstance(alias, str)]
-        cves = [candidate for candidate in (vuln_id, *aliases) if candidate.startswith("CVE-")]
+        key = (item.query.ecosystem.partition(":")[0], vuln_id)
+        common = self._common.get(key)
+        if common is None:
+            aliases = [alias for alias in summary.get("a") or [] if isinstance(alias, str)]
+            cves = [candidate for candidate in (vuln_id, *aliases) if candidate.startswith("CVE-")]
+            common = self._common[key] = (
+                aliases,
+                _cve(vuln_id, aliases),
+                summary.get("s") or "",
+                self._kev_of(cves),
+                self._epss_of(cves),
+                list(summary.get("r") or []),
+                summary.get("p"),
+            )
+        echo = self._echo.get(id(item))
+        if echo is None:
+            echo = self._echo[id(item)] = item.echo()
+        aliases, cve, text, kev, epss, references, published = common
         self.report.findings.append(
             {
-                "package": item.echo(),
+                "package": echo,
                 "id": vuln_id,
                 "aliases": aliases,
-                "cve": _cve(vuln_id, aliases),
-                "summary": summary.get("s") or "",
+                "cve": cve,
+                "summary": text,
                 "severity": severity_of(summary, item.query.ecosystem, item.query.name),
                 "fixed": fixed,
-                "kev": self._kev_of(cves),
-                "epss": self._epss_of(cves),
-                "references": list(summary.get("r") or []),
-                "published": summary.get("p"),
+                "kev": kev,
+                "epss": epss,
+                "references": references,
+                "published": published,
                 "modified": modified,
             }
         )
@@ -275,7 +320,7 @@ def build_report(view: View, items: list[Item], upstream: Upstream | None = None
         hits = match_package(view, item.query)
         if not hits:
             continue
-        infos = view.record_info(source, [hit.vuln_id for hit in hits])
+        infos = builder.infos(source, [hit.vuln_id for hit in hits])
         for hit in hits:
             info = infos.get(hit.vuln_id)
             if info is not None:

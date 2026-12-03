@@ -13,7 +13,7 @@ from typing import Any, Protocol
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -40,6 +40,8 @@ from advisories.timeutil import age_seconds, now_iso
 from advisories.upstream import Upstream, UpstreamError
 
 SOURCE_HEADER = "X-Advisories-Source"
+# Reports with more findings than this are sent in pieces instead of as one block.
+STREAM_FINDINGS = 2000
 QUERY_PAGE = 3000
 BATCH_PAGE = 1000
 PAGE_BYTES = 32 * 1024 * 1024
@@ -411,6 +413,10 @@ class Service:
                 json.dumps(cyclonedx.to_vdr(report), ensure_ascii=False).encode(),
                 media_type=f"{cyclonedx.MEDIA_TYPE}; version={cyclonedx.SPEC_VERSION}",
                 headers=headers,
+            )
+        if len(report.findings) > STREAM_FINDINGS:
+            return StreamingResponse(
+                report.chunks(), media_type="application/json", headers=headers
             )
         return Response(
             json.dumps(report.as_json(), ensure_ascii=False).encode(),

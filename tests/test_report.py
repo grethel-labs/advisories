@@ -10,6 +10,8 @@ import jsonschema
 import pytest
 from referencing import Registry, Resource
 
+from advisories import api as api_module
+from advisories.report import Report
 from advisories.upstream import Upstream
 from conftest import Api, ApiFactory
 from helpers import EPSS_DATE, FIXTURES, schema
@@ -19,6 +21,9 @@ FINDING_KEYS = [
     "package", "id", "aliases", "cve", "summary", "severity", "fixed", "kev", "epss",
     "references", "published", "modified",
 ]  # fmt: skip
+
+
+_chunks = Report.chunks
 
 
 def report(api: Api, body: Any, **headers: str) -> httpx.Response:
@@ -520,3 +525,51 @@ def test_report_says_so_when_forwarding_fails(make_api: ApiFactory) -> None:
     assert answer["coverage"] == [
         {"ecosystem": "Hex", "source": "none", "updated": None, "packages": 1}
     ]
+
+
+@pytest.mark.parametrize("limit", [0, 1])
+def test_large_answers_are_sent_in_pieces_with_the_same_content(
+    api: Api, monkeypatch: pytest.MonkeyPatch, limit: int
+) -> None:
+    body = {
+        "packages": [
+            {"ecosystem": "PyPI", "name": "jinja2", "version": "3.1.4"},
+            {"ecosystem": "npm", "name": "@scope/widget", "version": "1.2.0"},
+            {"ecosystem": "npm", "name": "left-pad", "version": "1.0.0"},
+        ]
+    }
+    whole = report(api, body)
+    assert "content-length" in whole.headers
+    monkeypatch.setattr(api_module, "STREAM_FINDINGS", limit)
+    monkeypatch.setattr(Report, "chunks", lambda self: _chunks(self, 2))
+    pieces = report(api, body)
+    assert pieces.status_code == 200
+    assert pieces.headers["X-Advisories-Source"] == "mirror"
+    assert pieces.headers["content-type"] == "application/json"
+    expected, received = whole.json(), pieces.json()
+    assert list(received) == ["findings", "coverage", "generated"]
+    assert len(received["findings"]) == 7
+    expected.pop("generated"), received.pop("generated")
+    assert received == expected
+
+
+def test_an_empty_report_in_pieces_is_valid() -> None:
+    document = json.loads(b"".join(Report(generated="2026-12-03T00:00:00Z").chunks()))
+    assert document == {"findings": [], "coverage": [], "generated": "2026-12-03T00:00:00Z"}
+
+
+def test_findings_of_one_record_share_nothing_a_client_can_see(api: Api) -> None:
+    # The parts of a record are built once per request; two packages hit by it get equal answers.
+    answer = packages(
+        api,
+        {"ecosystem": "PyPI", "name": "jinja2", "version": "3.1.4"},
+        {"ecosystem": "PyPI", "name": "Jinja2", "version": "3.1.3"},
+    )
+    by_package: dict[str, dict[str, Any]] = {}
+    for finding in answer["findings"]:
+        by_package.setdefault(finding["package"]["version"], {})[finding["id"]] = finding
+    assert set(by_package) == {"3.1.4", "3.1.3"}
+    for vuln_id, first in by_package["3.1.4"].items():
+        second = by_package["3.1.3"][vuln_id]
+        for key in ("aliases", "cve", "summary", "kev", "epss", "references", "published"):
+            assert first[key] == second[key]

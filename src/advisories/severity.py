@@ -9,15 +9,30 @@ record as a whole.
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import lru_cache
 from typing import Any
 
 from advisories import cvss
 from advisories.ecosystems import query_selects
 
-_SCORERS: tuple[tuple[str, str, int, Callable[[str], float]], ...] = (
-    ("CVSS_V4", "cvss_v4", 4, cvss.score_v4),
-    ("CVSS_V3", "cvss_v3", 3, cvss.score_v3),
-    ("CVSS_V2", "cvss_v2", 2, cvss.score_v2),
+
+def _remembered(scorer: Callable[[str], float]) -> Callable[[str], float | None]:
+    """The scorer with a memory: the same vectors come back in every report."""
+
+    @lru_cache(maxsize=50_000)
+    def score(vector: str) -> float | None:
+        try:
+            return scorer(vector)
+        except cvss.InvalidVector:
+            return None
+
+    return score
+
+
+_SCORERS: tuple[tuple[str, str, int, Callable[[str], float | None]], ...] = (
+    ("CVSS_V4", "cvss_v4", 4, _remembered(cvss.score_v4)),
+    ("CVSS_V3", "cvss_v3", 3, _remembered(cvss.score_v3)),
+    ("CVSS_V2", "cvss_v2", 2, _remembered(cvss.score_v2)),
 )
 _WORDS = {
     "critical": "critical",
@@ -38,9 +53,8 @@ def _from_vectors(severities: list[list[str]]) -> dict[str, Any] | None:
         for entry_kind, vector in severities:
             if entry_kind != kind:
                 continue
-            try:
-                score = scorer(vector)
-            except cvss.InvalidVector:
+            score = scorer(vector)
+            if score is None:
                 continue
             if best is None or score > best[0]:
                 best = (score, vector)
