@@ -1,0 +1,9 @@
+# Only what the image build needs is sent to the builder.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!NOTICE
+!src
+**/__pycache__

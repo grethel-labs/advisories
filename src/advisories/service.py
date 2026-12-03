@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import logging
 import multiprocessing
+import signal
 import sys
 import threading
 import time
 from multiprocessing.process import BaseProcess
+from types import FrameType
 from typing import Any
 
 import uvicorn
@@ -147,6 +149,10 @@ def prepare(config: Config) -> KeyStore:
     return keys
 
 
+def _end(signum: int, frame: FrameType | None) -> None:
+    raise SystemExit(0)
+
+
 def serve(config: Config) -> None:
     log.setup_logging(config.log_level, config.log_format)
     keys = prepare(config)
@@ -177,6 +183,10 @@ def serve(config: Config) -> None:
         upstream=config.upstream,
         data_hosts=config.data_hosts(),
     )
+    # uvicorn shuts down on SIGTERM and SIGINT and then delivers the signal again.
+    # Ending normally at that point lets the clean-up below run.
+    signal.signal(signal.SIGTERM, _end)
+    signal.signal(signal.SIGINT, _end)
     refresher.start()
     try:
         server.run()

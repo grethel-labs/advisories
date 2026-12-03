@@ -1,0 +1,25 @@
+# Changelog
+
+Versions follow [Semantic Versioning](https://semver.org/). Releases below 1.0
+are pre-releases: anything may change between them.
+
+## 0.1.0 - 2026-12-03
+
+First pre-release.
+
+- Local mirror of the OSV exports for sixteen ecosystems, the CISA KEV catalog
+  and the FIRST EPSS scores, with scheduled incremental refresh and a weekly
+  full reload.
+- OSV API v1 endpoints `POST /v1/query`, `POST /v1/querybatch` and
+  `GET /v1/vulns/{id}`; records are returned as downloaded.
+- `POST /v1/report` for a package list or a CycloneDX BOM, with severity, fixed
+  versions, KEV and EPSS per finding and a `coverage` section; CycloneDX output
+  on request.
+- Version ordering for Debian, Ubuntu, Alpine, RPM distributions, PyPI, npm,
+  Go, crates.io, Maven, RubyGems, NuGet and Packagist.
+- API keys with `read` and `admin` scopes, stored as hashes.
+- Optional forwarding of queries for ecosystems that are not mirrored to
+  api.osv.dev (off by default).
+- Bundles for hosts without network access: `advisories bundle export` and
+  `advisories bundle import`.
+- Container image for linux/amd64 and linux/arm64.

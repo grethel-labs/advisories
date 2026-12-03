@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Start the image the way it is meant to run and query it.
+#
+#   scripts/image_smoke.sh IMAGE SITE
+#
+# IMAGE is a local image reference, SITE a directory written by
+# scripts/make_fixture_site.py. Three containers share a network without a
+# route to the outside: one serves SITE over HTTP, one runs the service with a
+# read-only root file system, without capabilities and with one volume, and one
+# runs scripts/smoke.py against it. The service loads the fixtures with the
+# same code that loads the real data.
+set -euo pipefail
+
+image=$1
+site=$(cd "$2" && pwd)
+scripts=$(cd "$(dirname "$0")" && pwd)
+ecosystems=${ECOSYSTEMS:?set ECOSYSTEMS to the output of make_fixture_site.py}
+key="smoke-$(od -An -N20 -tx1 /dev/urandom | tr -d ' \n')"
+net=advisories-smoke
+hardening=(--read-only --cap-drop ALL --security-opt no-new-privileges --network "$net")
+
+cleanup() {
+  docker rm -f advisories-smoke-site advisories-smoke >/dev/null 2>&1 || true
+  docker volume rm advisories-smoke-data >/dev/null 2>&1 || true
+  docker network rm "$net" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+cleanup
+
+docker network create --internal "$net" >/dev/null
+docker run -d --name advisories-smoke-site --network-alias site "${hardening[@]}" \
+  -v "$site":/site:ro --entrypoint python "$image" \
+  -m http.server 8000 --directory /site >/dev/null
+docker run -d --name advisories-smoke --network-alias advisories "${hardening[@]}" \
+  -v advisories-smoke-data:/data \
+  -e ADVISORIES_INITIAL_KEY="$key" \
+  -e ADVISORIES_ECOSYSTEMS="$ecosystems" \
+  -e ADVISORIES_OSV_BASE_URL=http://site:8000/osv \
+  -e ADVISORIES_KEV_URL=http://site:8000/kev.json \
+  -e ADVISORIES_EPSS_URL=http://site:8000/epss.csv.gz \
+  "$image" >/dev/null
+
+status=0
+docker run --rm "${hardening[@]}" -v "$scripts":/scripts:ro --entrypoint python "$image" \
+  /scripts/smoke.py --url http://advisories:8080 --key "$key" || status=$?
+
+echo "--- log of the service ---"
+docker logs advisories-smoke 2>&1 | tail -n 60
+if [ "$status" -ne 0 ]; then
+  exit "$status"
+fi
+
+user=$(docker exec advisories-smoke id -u)
+if [ "$user" != "10001" ]; then
+  echo "FAILED: the service runs as user $user, not 10001" >&2
+  exit 1
+fi
+echo "ok: the service runs as user 10001"
+if docker logs advisories-smoke 2>&1 | grep -qF "$key"; then
+  echo "FAILED: the API key appears in the log" >&2
+  exit 1
+fi
+echo "ok: the API key does not appear in the log"
+if docker exec advisories-smoke sh -c 'touch /opt/advisories/x 2>/dev/null || touch /tmp/x 2>/dev/null'; then
+  echo "FAILED: the root file system is writable" >&2
+  exit 1
+fi
+echo "ok: nothing outside /data is writable"
+docker stop --time 20 advisories-smoke >/dev/null
+code=$(docker inspect --format '{{.State.ExitCode}}' advisories-smoke)
+if [ "$code" != "0" ]; then
+  echo "FAILED: the service ended with exit code $code after SIGTERM" >&2
+  exit 1
+fi
+echo "ok: the service stops cleanly on SIGTERM"
