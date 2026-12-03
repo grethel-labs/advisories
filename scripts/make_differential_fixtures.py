@@ -291,14 +291,20 @@ def main() -> None:
             ),
         ),
         "suse-15-sp6-as-leap-15.6": (
-            "SUSE:Linux Enterprise Server 15 SP6",
-            "the source packages of openSUSE Leap 15.6 (as in opensuse-leap-15.6) asked as SUSE "
-            "Linux Enterprise Server 15 SP6 packages; the package index of SUSE Linux Enterprise "
-            "is not public, and Leap 15.6 shares most sources with it",
+            "SUSE:Linux Enterprise Module for Basesystem 15 SP6",
+            "the source packages of openSUSE Leap 15.6 (repo/oss) that come from SUSE Linux "
+            "Enterprise (release 150xxx), asked as packages of the Basesystem module of SUSE Linux "
+            "Enterprise 15 SP6; the package index of SUSE Linux Enterprise itself is not public",
             lambda: sample(
-                rpm_sources(
-                    client, "https://download.opensuse.org/distribution/leap/15.6/repo/oss", work
-                ),
+                [
+                    row
+                    for row in rpm_sources(
+                        client,
+                        "https://download.opensuse.org/distribution/leap/15.6/repo/oss",
+                        work,
+                    )
+                    if re.search(r"-150\d{3}\.", row[1])
+                ],
                 1500,
             ),
         ),

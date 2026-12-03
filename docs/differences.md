@@ -12,23 +12,30 @@ The package lists are in `scripts/differential/` (how they were built is in
 their first lines and in `scripts/make_differential_fixtures.py`). The full
 record of the last run is [differential.md](differential.md).
 
-Result of 2026-12-03, mirror refreshed three minutes before the queries:
+Result of 2026-12-03, mirror refreshed four minutes before the queries:
 
-| Ecosystem | Packages | Identical id sets |
-| --- | ---: | ---: |
-| Debian:12 | 3,078 | 100 % |
-| Debian:13 | 3,077 | 100 % |
-| Ubuntu:24.04:LTS | 1,724 | 99.77 % (4 packages differ) |
-| Alpine:v3.20 | 1,500 | 100 % |
-| Rocky Linux:9 | 907 | 100 % |
-| openSUSE:Leap 15.6 | 1,500 | 100 % |
-| PyPI | 852 | 100 % |
-| npm | 764 | 100 % |
-| Go | 251 | 100 % |
-| crates.io | 389 | 100 % |
-| Maven | 724 | 100 % |
+| Ecosystem | Package list | Packages | With findings | Identical id sets |
+| --- | --- | ---: | ---: | ---: |
+| Debian:12 | sample of the release | 3,078 | 204 | 100 % |
+| Debian:13 | sample of the release | 3,077 | 142 | 100 % |
+| Ubuntu:24.04:LTS | sample of the release | 1,724 | 325 | 99.77 % (4 packages differ) |
+| Alpine:v3.20 | sample of the release | 1,500 | 1 | 100 % |
+| Rocky Linux:9 | BaseOS of 9.2 | 907 | 378 | 100 % |
+| AlmaLinux:9 | BaseOS of 9.2 | 1,446 | 1,008 | 100 % |
+| Red Hat:enterprise_linux:9::baseos | the Rocky Linux 9.2 packages, asked as Red Hat packages | 907 | 496 | 100 % |
+| openSUSE:Leap 15.6 | sample of the release | 1,500 | 102 | 100 % |
+| SUSE:Linux Enterprise Module for Basesystem 15 SP6 | the Leap 15.6 packages that come from SUSE Linux Enterprise | 1,500 | 75 | 100 % |
+| PyPI | home-assistant 2023.1.0 | 852 | 13 | 100 % |
+| npm | npm 8.0.0 | 764 | 47 | 100 % |
+| Go | Kubernetes 1.24.0 | 251 | 26 | 100 % |
+| crates.io | Rust 1.60.0 | 389 | 48 | 100 % |
+| Maven | Elasticsearch 8.5.0 | 724 | 139 | 100 % |
+| RubyGems | Mastodon 4.2.0 | 315 | 44 | 100 % |
+| NuGet | Jellyfin 10.9.0 | 84 | 2 | 100 % |
+| Packagist | Matomo 4.10.0 | 76 | 6 | 100 % |
 
-14,762 of 14,766 packages had identical id sets. The four that differ:
+19,090 of 19,094 packages had identical id sets; api.osv.dev returned 158,341
+record ids for them. The four packages that differ:
 
 - **Withdrawn Ubuntu records that api.osv.dev still returned.** For `bison`,
   `libxml2`, `lz4` and `openvpn` api.osv.dev listed five records
@@ -40,22 +47,31 @@ Result of 2026-12-03, mirror refreshed three minutes before the queries:
   list as affected, and none was returned; so these five look like leftovers
   in the index of api.osv.dev, not like a rule to copy.
 
-One further difference does not change id sets:
+`modified` in `/v1/querybatch` was equal for every record id both sides
+returned. In an earlier run on the same day (11 lists, 21:43 UTC) it differed
+for 7 Ubuntu notices (`USN-…`): api.osv.dev printed a time twelve minutes
+later than the `modified` field of the same record in its own
+`GET /v1/vulns/{id}` answer and in the export, which is what this service
+prints. At the next refresh, 25 minutes later, the export had the later time too.
 
-- **`modified` in `/v1/querybatch`.** Of 137,438 record ids both sides
-  returned, 7 had a different `modified` value, all of them Ubuntu notices
-  (`USN-…`). For these api.osv.dev printed a time about twelve minutes later
-  than the `modified` field of the same record in its own `GET /v1/vulns/{id}`
-  answer and in the export. This service prints the record's own field.
+How much the lists prove differs:
 
-What the test does not cover: AlmaLinux, Red Hat, SUSE, RubyGems, NuGet and
-Packagist have no package list, so their matching was compared with
-api.osv.dev only in spot checks during development, not in this run. The
-lists hold versions that exist in the named releases and lock files; versions
-with unusual spellings are covered by the comparison tables in
-`tests/fixtures/versions/`, not by this test. `/v1/query` returns the same
-records as `/v1/querybatch` names; its record bodies were compared with
-api.osv.dev for the recorded examples in `tests/fixtures/osvdev/` only.
+- The Red Hat and SUSE lists are not package lists of those products, whose
+  indexes are not public. They ask for packages of a rebuild (Rocky Linux) and
+  of a sibling distribution (openSUSE Leap) under the Red Hat and SUSE
+  ecosystem names. That exercises the matching with real records and
+  realistic versions; it does not show what a real host of those products
+  would report.
+- The NuGet and Packagist lists are small and have few findings (2 and 6
+  packages), and the Alpine list has one. Agreement there says little beyond
+  "no false findings".
+- The lists hold versions that exist in the named releases and lock files;
+  versions with unusual spellings are covered by the comparison tables in
+  `tests/fixtures/versions/`, not by this test.
+- `/v1/query` returns the records that `/v1/querybatch` names; its record
+  bodies were compared with api.osv.dev only for the recorded examples in
+  `tests/fixtures/osvdev/`.
+- purl queries and `/v1/report` are not part of this comparison.
 
 Differences that come and go with time are normal: a record that changes at
 api.osv.dev after the last refresh shows up as a difference until the next
@@ -120,6 +136,18 @@ with.
   mapping of these words to `low|medium|high|critical` is this service's choice.
 - KEV and EPSS are joined by CVE id through the record's id, `aliases` and
   `upstream`. A record without a CVE id among them gets neither.
+
+## Tried by hand only
+
+These work in the automated tests against stand-ins and were tried once
+against the real thing, on 2026-12-03:
+
+- Serving HTTPS with `ADVISORIES_TLS_CERT_FILE` and `ADVISORIES_TLS_KEY_FILE`
+  (a self-signed certificate; the tests do not start a TLS listener).
+- Forwarding to the live api.osv.dev for ecosystems that are not mirrored,
+  through `/v1/query` and `/v1/report`.
+- Loading all sixteen default ecosystems from the real data hosts, and
+  incremental refreshes afterwards.
 
 ## Not tried
 
