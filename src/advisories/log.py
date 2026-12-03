@@ -15,7 +15,10 @@ from typing import Any
 from advisories.timeutil import now_iso
 
 _LOGGER = logging.getLogger("advisories")
-_RESERVED = frozenset(logging.LogRecord("", 0, "", 0, "", None, None).__dict__) | {"message"}
+_RESERVED = frozenset(logging.LogRecord("", 0, "", 0, "", None, None).__dict__) | {
+    "message",
+    "color_message",
+}
 
 
 class _Formatter(logging.Formatter):

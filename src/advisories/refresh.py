@@ -1,0 +1,266 @@
+"""Bringing the mirror up to date: OSV exports per ecosystem, KEV and EPSS."""
+
+from __future__ import annotations
+
+import fcntl
+import logging
+import os
+import re
+import time
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from pathlib import Path
+from urllib.parse import quote
+
+import httpx
+
+from advisories import feeds, log
+from advisories.config import Config
+from advisories.download import DownloadError, Fetcher, make_client
+from advisories.importer import ArchiveError, apply_changes, import_archive
+from advisories.store import Mirror, Source
+from advisories.timeutil import age_seconds, to_ns
+
+# Changes this much older than the newest known record are looked at again, to
+# catch records that reached the export out of order.
+OVERLAP_NS = 15 * 60 * 1_000_000_000
+MAX_RECORD_BYTES = 256 * 1024 * 1024
+MAX_KEV_BYTES = 64 * 1024 * 1024
+MAX_EPSS_DOWNLOAD = 64 * 1024 * 1024
+MAX_INDEX_LINE = 1024
+_WORKERS = 8
+_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}\Z")
+
+
+class RefreshBusy(Exception):
+    """Another refresh holds the lock."""
+
+
+@dataclass
+class Outcome:
+    """What a refresh did, per ecosystem and feed: ``full``, ``incremental``,
+    ``current`` or ``failed: <reason>``."""
+
+    results: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def failed(self) -> list[str]:
+        return [name for name, result in self.results.items() if result.startswith("failed")]
+
+
+@contextmanager
+def refresh_lock(config: Config) -> Iterator[None]:
+    """One refresh at a time per data directory, across processes."""
+    config.data_dir.mkdir(parents=True, exist_ok=True)
+    handle = os.open(config.data_dir / "refresh.lock", os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise RefreshBusy("a refresh is running already") from error
+        yield
+    finally:
+        os.close(handle)
+
+
+def source_url(config: Config, source: str, name: str) -> str:
+    return f"{config.osv_base_url.rstrip('/')}/{quote(source, safe='')}/{quote(name, safe='')}"
+
+
+def changed_since(
+    fetcher: Fetcher, config: Config, source: Source, limit: int
+) -> tuple[dict[str, int], int] | None:
+    """Ids changed since the last update with their modification times, and the
+    newest time seen. None if there are more than ``limit`` (or the list is unusable)."""
+    floor = source.watermark - OVERLAP_NS
+    changed: dict[str, int] = {}
+    newest = source.watermark
+    url = source_url(config, source.name, "modified_id.csv")
+    with fetcher.open(url) as response:
+        if response.status_code != 200:
+            raise DownloadError(f"{url}: status {response.status_code}")
+        # The list is sorted newest first, so reading stops at the first known entry.
+        for line in response.iter_lines():
+            if len(line) > MAX_INDEX_LINE:
+                return None
+            stamp, _, vuln_id = line.strip().partition(",")
+            if not stamp:
+                continue
+            try:
+                modified = to_ns(stamp)
+            except ValueError:
+                return None
+            if modified <= floor:
+                break
+            if not _ID.match(vuln_id):
+                continue
+            newest = max(newest, modified)
+            changed.setdefault(vuln_id, modified)
+            if len(changed) > limit:
+                return None
+    return changed, newest
+
+
+def _load_full(mirror: Mirror, fetcher: Fetcher, config: Config, name: str) -> None:
+    archive = config.work_dir / f"{name}.zip"
+    fetched = fetcher.fetch(source_url(config, name, "all.zip"), archive, config.max_download_bytes)
+    try:
+        result = import_archive(
+            mirror, name, fetched.path, work_dir=config.work_dir, object_version=fetched.version
+        )
+    finally:
+        archive.unlink(missing_ok=True)
+    mirror.checkpoint()
+    log.event(
+        "ecosystem loaded", ecosystem=name, records=result.records, packages=result.groups,
+        skipped=result.skipped, bytes=fetched.size,
+    )  # fmt: skip
+
+
+def _load_changes(
+    mirror: Mirror, fetcher: Fetcher, config: Config, source: Source,
+    found: tuple[dict[str, int], int],
+) -> int:  # fmt: skip
+    changed, newest = found
+    with mirror.view() as view:
+        current = view.sources[source.name]
+        wanted = []
+        for vuln_id, modified in changed.items():
+            known = view.modified(current, vuln_id)
+            if known is None or to_ns(known) != modified:
+                wanted.append(vuln_id)
+
+    def fetch(vuln_id: str) -> bytes | None:
+        try:
+            content, _ = fetcher.read(
+                source_url(config, source.name, f"{vuln_id}.json"), MAX_RECORD_BYTES
+            )
+        except DownloadError as error:
+            if "status 404" in str(error):
+                return None  # removed since the list was written
+            raise
+        return content
+
+    if wanted:
+        with ThreadPoolExecutor(max_workers=_WORKERS) as pool:
+            changes = dict(zip(wanted, pool.map(fetch, wanted), strict=True))
+        apply_changes(mirror, source.name, changes)
+    mirror.note_attempt(source.name, None, current=True)
+    mirror.set_watermark(source.name, newest)
+    return len(wanted)
+
+
+def refresh_source(
+    mirror: Mirror, fetcher: Fetcher, config: Config, name: str, *, full: bool = False
+) -> str:
+    """Update one ecosystem. Returns ``full``, ``incremental`` or ``current``."""
+    source = mirror.source(name)
+    age = age_seconds(source.full_load)
+    if full or not source.loaded or age is None or age > config.full_reload_interval:
+        _load_full(mirror, fetcher, config, name)
+        return "full"
+    found = changed_since(fetcher, config, source, config.incremental_max_records)
+    if found is None:
+        _load_full(mirror, fetcher, config, name)
+        return "full"
+    count = _load_changes(mirror, fetcher, config, source, found)
+    if count:
+        log.event("ecosystem updated", ecosystem=name, records=count)
+    return "incremental" if count else "current"
+
+
+def refresh_kev(mirror: Mirror, fetcher: Fetcher, config: Config) -> str:
+    known = mirror.feed("kev")
+    validator = known.validator if known is not None and known.updated else None
+    content, etag = fetcher.read(config.kev_url, MAX_KEV_BYTES, validator=validator)
+    if content is None:
+        mirror.note_feed("kev", None)
+        return "current"
+    rows, date = feeds.parse_kev(content)
+    mirror.replace_kev(rows, date, etag)
+    return "full"
+
+
+def refresh_epss(mirror: Mirror, fetcher: Fetcher, config: Config) -> str:
+    known = mirror.feed("epss")
+    validator = known.validator if known is not None and known.updated else None
+    content, etag = fetcher.read(config.epss_url, MAX_EPSS_DOWNLOAD, validator=validator)
+    if content is None:
+        mirror.note_feed("epss", None)
+        return "current"
+    rows, date = feeds.parse_epss(feeds.gunzip(content))
+    mirror.replace_epss(rows, date, etag)
+    return "full"
+
+
+def _clean_work_dir(config: Config) -> None:
+    """Remove what an interrupted run left behind, except downloads that can resume."""
+    if not config.work_dir.is_dir():
+        return
+    for path in config.work_dir.iterdir():
+        if path.is_file() and not path.name.endswith((".part", ".part.json")):
+            path.unlink(missing_ok=True)
+
+
+def run_refresh(
+    config: Config, *, full: bool = False, only: tuple[str, ...] | None = None,
+    transport: httpx.BaseTransport | None = None,
+) -> Outcome:  # fmt: skip
+    """Refresh everything that is configured. Failures are recorded per ecosystem
+    and feed and do not stop the rest. Raises ``RefreshBusy`` if a refresh runs."""
+    outcome = Outcome()
+    with refresh_lock(config):
+        started = time.monotonic()
+        mirror = Mirror(config.mirror_path)
+        client = make_client(config.http_timeout, transport)
+        fetcher = Fetcher(client, config.data_hosts())
+        try:
+            _clean_work_dir(config)
+            mirror.drop_stale_generations()
+            mirror.ensure_sources(config.ecosystems)
+            for name in mirror.sources():
+                if name not in config.ecosystems:
+                    mirror.remove_source(name)
+                    log.event("ecosystem removed", ecosystem=name)
+            for name in config.ecosystems:
+                if only is not None and name not in only:
+                    continue
+                try:
+                    outcome.results[name] = refresh_source(mirror, fetcher, config, name, full=full)
+                except (DownloadError, ArchiveError, httpx.HTTPError, OSError, ValueError) as error:
+                    reason = f"{type(error).__name__}: {error}"
+                    mirror.note_attempt(name, reason)
+                    outcome.results[name] = f"failed: {reason}"
+                    log.event(
+                        "ecosystem refresh failed",
+                        level=logging.ERROR,
+                        ecosystem=name,
+                        error=reason,
+                    )
+            if only is None:
+                for feed, refresher in (("kev", refresh_kev), ("epss", refresh_epss)):
+                    try:
+                        outcome.results[feed] = refresher(mirror, fetcher, config)
+                    except (DownloadError, feeds.FeedError, httpx.HTTPError, OSError) as error:
+                        reason = f"{type(error).__name__}: {error}"
+                        mirror.note_feed(feed, reason)
+                        outcome.results[feed] = f"failed: {reason}"
+                        log.event(
+                            "feed refresh failed", level=logging.ERROR, feed=feed, error=reason
+                        )
+            mirror.checkpoint()
+        finally:
+            client.close()
+            mirror.close()
+        log.event(
+            "refresh finished",
+            seconds=round(time.monotonic() - started, 1),
+            results=outcome.results,
+        )
+    return outcome
+
+
+def work_dir_size(path: Path) -> int:
+    return sum(item.stat().st_size for item in path.iterdir()) if path.is_dir() else 0

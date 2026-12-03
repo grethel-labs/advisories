@@ -145,6 +145,7 @@ def _connect(path: Path, *, readonly: bool) -> sqlite3.Connection:
         )
     else:
         connection = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+        connection.execute("PRAGMA journal_size_limit=67108864")
     connection.execute("PRAGMA busy_timeout=60000")
     connection.execute("PRAGMA cache_size=-32768")
     return connection
@@ -309,11 +310,15 @@ class Generation:
         self.groups += len(rows)
         self.ecosystems.update(row[1] for row in rows)
 
-    def publish(self, *, watermark: int, object_version: str | None) -> None:
+    def publish(
+        self, *, watermark: int, object_version: str | None, as_of: str | None = None
+    ) -> None:
+        """Make this generation the live one. ``as_of`` is the time the data was
+        fetched, when that was not now (data from a bundle)."""
         db = self.mirror.writer
         db.execute("BEGIN IMMEDIATE")
         count = db.execute(f"SELECT count(*) FROM {self.record_table}").fetchone()[0]
-        moment = now_iso()
+        moment = as_of or now_iso()
         db.execute(
             "UPDATE sources SET generation = ?, updated = ?, full_load = ?, watermark = ?, "
             "object_version = ?, records = ?, groups = ?, ecosystems = ?, attempted = ?, "
@@ -473,6 +478,15 @@ class Mirror:
                 "UPDATE sources SET attempted = ?, error = ? WHERE name = ?", (moment, error, name)
             )
 
+    def set_watermark(self, name: str, watermark: int) -> None:
+        self.writer.execute(
+            "UPDATE sources SET watermark = max(watermark, ?) WHERE name = ?", (watermark, name)
+        )
+
+    def checkpoint(self) -> None:
+        """Move finished writes from the write-ahead log into the file and shrink the log."""
+        self.writer.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+
     # --- feeds ---
 
     def feed(self, name: str) -> Feed | None:
@@ -498,10 +512,11 @@ class Mirror:
             )
 
     def _replace_feed(
-        self, name: str, table: str, rows: list[tuple[Any, ...]], data_date: str | None,
-        validator: str | None,
+        self, name: str, rows: list[tuple[Any, ...]], data_date: str | None,
+        validator: str | None, as_of: str | None,
     ) -> None:  # fmt: skip
-        moment = now_iso()
+        table = {"kev": "kev", "epss": "epss"}[name]
+        moment = as_of or now_iso()
         db = self.writer
         db.execute("BEGIN IMMEDIATE")
         try:
@@ -522,11 +537,12 @@ class Mirror:
 
     def replace_kev(
         self, rows: list[tuple[str, str | None, str | None, int]], data_date: str | None,
-        validator: str | None,
+        validator: str | None, as_of: str | None = None,
     ) -> None:  # fmt: skip
-        self._replace_feed("kev", "kev", list(rows), data_date, validator)
+        self._replace_feed("kev", list(rows), data_date, validator, as_of)
 
     def replace_epss(
-        self, rows: list[tuple[str, float, float]], data_date: str | None, validator: str | None
-    ) -> None:
-        self._replace_feed("epss", "epss", list(rows), data_date, validator)
+        self, rows: list[tuple[str, float, float]], data_date: str | None, validator: str | None,
+        as_of: str | None = None,
+    ) -> None:  # fmt: skip
+        self._replace_feed("epss", list(rows), data_date, validator, as_of)

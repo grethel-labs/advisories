@@ -224,6 +224,7 @@ def import_archive(
     work_dir: Path,
     object_version: str | None = None,
     limits: ArchiveLimits | None = None,
+    as_of: str | None = None,
 ) -> ImportResult:
     """Load a per-ecosystem OSV archive as a new generation and publish it."""
     ordering = _ordering(source)
@@ -256,7 +257,7 @@ def import_archive(
         if batch:
             generation.add_records(batch)
         _write_groups(generation, ordering, stage)
-        generation.publish(watermark=watermark, object_version=object_version)
+        generation.publish(watermark=watermark, object_version=object_version, as_of=as_of)
     except BaseException:
         stage.close()
         generation.abort()
