@@ -143,13 +143,14 @@ def _load_changes(
             raise
         return content
 
+    applied = 0
     if wanted:
         with ThreadPoolExecutor(max_workers=_WORKERS) as pool:
             changes = dict(zip(wanted, pool.map(fetch, wanted), strict=True))
-        apply_changes(mirror, source.name, changes)
+        applied = apply_changes(mirror, source.name, changes)
     mirror.note_attempt(source.name, None, current=True)
     mirror.set_watermark(source.name, newest)
-    return len(wanted)
+    return applied
 
 
 def refresh_source(

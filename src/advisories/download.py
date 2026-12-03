@@ -140,7 +140,10 @@ class Fetcher:
             if have and not isinstance(etag, str):
                 part.unlink()
                 have = 0
-            headers = {"Range": f"bytes={have}-", "If-Range": str(etag)} if have else {}
+            # Byte ranges count stored bytes, so the host must not compress on the way.
+            headers = {"Accept-Encoding": "identity"}
+            if have:
+                headers.update({"Range": f"bytes={have}-", "If-Range": str(etag)})
             try:
                 with self.open(url, headers) as response:
                     if response.status_code == 416:
@@ -157,7 +160,8 @@ class Fetcher:
                         have = 0
                     note.write_text(json.dumps({"etag": response.headers.get("etag")}), "utf-8")
                     with part.open("ab" if resumed else "wb") as stream:
-                        for chunk in response.iter_bytes(_CHUNK):
+                        # Written as it arrives, so that a dropped connection loses little.
+                        for chunk in response.iter_bytes():
                             have += len(chunk)
                             if have > max_bytes:
                                 raise DownloadError(f"{url}: larger than {max_bytes} bytes")
