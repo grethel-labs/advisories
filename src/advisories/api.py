@@ -190,12 +190,18 @@ def _parse_query(raw: Any, view: View) -> _Query:
 
 
 def _batch_time(modified: str) -> str:
-    """A modification time the way ``querybatch`` of api.osv.dev prints it: whole microseconds."""
+    """A modification time the way ``querybatch`` of api.osv.dev prints it.
+
+    api.osv.dev keeps microseconds and prints them as protobuf does: no
+    fraction, three digits or six digits, whichever is the shortest exact form.
+    """
     head, dot, fraction = modified.rstrip("Zz").partition(".")
     if not dot or not fraction.isdigit():
         return modified
-    fraction = fraction[:6].rstrip("0")
-    return f"{head}.{fraction}Z" if fraction else f"{head}Z"
+    micros = fraction[:6].ljust(6, "0")
+    if micros == "000000":
+        return f"{head}Z"
+    return f"{head}.{micros[:3]}Z" if micros.endswith("000") else f"{head}.{micros}Z"
 
 
 def _forwardable(query: PackageQuery, token: Any) -> dict[str, Any]:

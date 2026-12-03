@@ -301,3 +301,19 @@ def test_upstream_failure_is_reported(make_api: ApiFactory) -> None:
     response = api.client.post("/v1/query", json=query, headers=api.read)
     assert response.status_code == 502
     assert response.json()["error"]["code"] == "upstream_failed"
+
+
+@pytest.mark.parametrize(
+    ("stored", "printed"),
+    [
+        ("2026-11-25T21:30:45.671850682Z", "2026-11-25T21:30:45.671850Z"),
+        ("2026-11-25T21:30:45.671000999Z", "2026-11-25T21:30:45.671Z"),
+        ("2026-11-25T21:30:45.000000999Z", "2026-11-25T21:30:45Z"),
+        ("2026-11-25T21:30:45.5Z", "2026-11-25T21:30:45.500Z"),
+        ("2026-11-25T21:30:45.123456Z", "2026-11-25T21:30:45.123456Z"),
+        ("2026-11-25T21:30:45Z", "2026-11-25T21:30:45Z"),
+    ],
+)
+def test_batch_times_are_printed_like_api_osv_dev(stored: str, printed: str) -> None:
+    # Seen in answers of api.osv.dev on 2026-12-03: microseconds, in groups of three digits.
+    assert api_module._batch_time(stored) == printed
