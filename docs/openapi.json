@@ -115,6 +115,49 @@
         "title": "ErrorDetail",
         "type": "object"
       },
+      "FeedState": {
+        "properties": {
+          "data_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Day the publisher gives for this state of the feed (YYYY-MM-DD), or null.",
+            "title": "Data Date"
+          },
+          "name": {
+            "enum": [
+              "kev",
+              "epss"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "updated": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Time of the last successful refresh of the feed. Null when the feed was never loaded: then `kev.listed: false` and `epss: null` mean unknown, not absent.",
+            "title": "Updated"
+          }
+        },
+        "required": [
+          "name",
+          "updated",
+          "data_date"
+        ],
+        "title": "FeedState",
+        "type": "object"
+      },
       "Finding": {
         "properties": {
           "aliases": {
@@ -462,6 +505,13 @@
             "title": "Coverage",
             "type": "array"
           },
+          "feeds": {
+            "items": {
+              "$ref": "#/components/schemas/FeedState"
+            },
+            "title": "Feeds",
+            "type": "array"
+          },
           "findings": {
             "items": {
               "$ref": "#/components/schemas/Finding"
@@ -477,6 +527,7 @@
         "required": [
           "findings",
           "coverage",
+          "feeds",
           "generated"
         ],
         "title": "ReportAnswer",
@@ -1375,6 +1426,16 @@
               }
             },
             "description": "Rate limit reached; see `Retry-After`."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Busy; see `Retry-After`."
           }
         },
         "security": [

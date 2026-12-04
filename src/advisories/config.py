@@ -54,6 +54,8 @@ class Config:
     max_body_bytes: int = 16 * 1024 * 1024
     max_batch_queries: int = 1000
     max_report_packages: int = 20000
+    # Reports built at the same time; more wait for a free place (memory grows with findings).
+    max_concurrent_reports: int = 2
     # Requests per minute and key; 0 switches the limit off.
     rate_limit_per_minute: int = 600
     http_timeout: int = 60
@@ -154,7 +156,10 @@ def _check(config: Config) -> None:
         raise ConfigError("tls_cert_file and tls_key_file must be set together")
     if not 0 < config.port < 65536:
         raise ConfigError("port: out of range")
-    for name in ("max_body_bytes", "max_batch_queries", "max_report_packages", "http_timeout"):
+    for name in (
+        "max_body_bytes", "max_batch_queries", "max_report_packages", "max_concurrent_reports",
+        "http_timeout",
+    ):  # fmt: skip
         if getattr(config, name) <= 0:
             raise ConfigError(f"{name}: must be positive")
     if config.rate_limit_per_minute < 0 or config.incremental_max_records < 0:

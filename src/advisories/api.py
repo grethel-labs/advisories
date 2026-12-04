@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import json
@@ -52,6 +53,9 @@ STREAM_FINDINGS = 2000
 QUERY_PAGE = 3000
 BATCH_PAGE = 1000
 PAGE_BYTES = 32 * 1024 * 1024
+# How long a report waits for a free place before it is refused with 503.
+REPORT_WAIT_SECONDS = 60.0
+REPORT_RETRY_AFTER = "30"
 _MAX_FIELD = 1024
 _INVALID_ARGUMENT, _NOT_FOUND, _UNIMPLEMENTED, _UNAVAILABLE = 3, 5, 12, 14
 
@@ -105,12 +109,15 @@ def _unanswerable(error: Unanswerable) -> ApiError:
         return _invalid("invalid ecosystem")
     if isinstance(error, NotLoaded):
         return ApiError(
-            503, "not_loaded", f"{error.ecosystem} is mirrored but has no data yet",
+            503, "not_loaded",
+            f"{error.ecosystem} is mirrored but has no data yet: its first load is under way "
+            "(see GET /v1/status); ask again later",
             grpc=_UNAVAILABLE, headers={"Retry-After": "60"},
         )  # fmt: skip
     return ApiError(
         501, "not_mirrored",
-        f"{error.ecosystem} is not mirrored and forwarding to the OSV API is switched off",
+        f"{error.ecosystem} is not mirrored and forwarding to the OSV API is switched off: "
+        "add it to ADVISORIES_ECOSYSTEMS, or set ADVISORIES_UPSTREAM=true",
         grpc=_UNIMPLEMENTED,
     )  # fmt: skip
 
@@ -503,6 +510,7 @@ class Service:
                 "max_body_bytes": self.config.max_body_bytes,
                 "max_batch_queries": self.config.max_batch_queries,
                 "max_report_packages": self.config.max_report_packages,
+                "max_concurrent_reports": self.config.max_concurrent_reports,
                 "rate_limit_per_minute": self.config.rate_limit_per_minute,
             }
         return status
@@ -523,10 +531,17 @@ def _file_size(mirror: Mirror) -> int:
 
 async def _read_json(request: Request, limit: int, *, status: int, grpc: int | None) -> Any:
     """The request body as JSON, refusing bodies over the limit while they arrive."""
-    too_large = ApiError(413, "body_too_large", f"the body is larger than {limit} bytes")
+    too_large = ApiError(
+        413, "body_too_large",
+        f"the body is larger than {limit} bytes: send the packages in several requests, "
+        "or raise ADVISORIES_MAX_BODY_BYTES",
+    )  # fmt: skip
     encoding = request.headers.get("content-encoding", "identity").strip().lower()
     if encoding not in ("", "identity"):
-        raise ApiError(415, "unsupported_encoding", "compressed request bodies are not accepted")
+        raise ApiError(
+            415, "unsupported_encoding",
+            "compressed request bodies are not accepted: send the body without Content-Encoding",
+        )  # fmt: skip
     declared = request.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > limit:
         raise too_large
@@ -582,6 +597,8 @@ def create_app(
     app.state.service = service
     app.add_middleware(GZipMiddleware, minimum_size=1024)
     bearer = HTTPBearer(auto_error=False, description="An API key (`advisories key add NAME`).")
+    # Building a report holds its findings in memory; this bounds how many are built at once.
+    reports = asyncio.Semaphore(config.max_concurrent_reports)
 
     @app.middleware("http")
     async def observe(
@@ -627,7 +644,9 @@ def create_app(
         if key is None:
             service.metrics.rejected.labels("unauthorized").inc()
             raise ApiError(
-                401, "unauthorized", "a valid API key is required",
+                401, "unauthorized",
+                "a valid API key is required: send it as `Authorization: Bearer <key>`; "
+                "`advisories key add NAME` makes one",
                 headers={"WWW-Authenticate": "Bearer"},
             )  # fmt: skip
         request.state.key_name = key.name
@@ -635,7 +654,9 @@ def create_app(
         if wait:
             service.metrics.rejected.labels("rate_limited").inc()
             raise ApiError(
-                429, "rate_limited", "too many requests for this key",
+                429, "rate_limited",
+                f"too many requests for this key: wait {wait} seconds (Retry-After), or raise "
+                "ADVISORIES_RATE_LIMIT_PER_MINUTE",
                 headers={"Retry-After": str(wait)},
             )  # fmt: skip
         return key
@@ -643,7 +664,10 @@ def create_app(
     def admin(key: Key = Depends(authenticate)) -> Key:
         if not key.is_admin:
             service.metrics.rejected.labels("forbidden").inc()
-            raise ApiError(403, "forbidden", "this needs a key with the admin scope")
+            raise ApiError(
+                403, "forbidden",
+                "this needs a key with the admin scope: `advisories key add NAME --scope admin`",
+            )  # fmt: skip
         return key
 
     @app.get("/healthz", response_model=schemas.Health, tags=["state"])
@@ -693,6 +717,7 @@ def create_app(
             **_ERRORS,
             413: {"model": schemas.Error, "description": "Body too large."},
             422: {"model": schemas.Error, "description": "Invalid body."},
+            503: {"model": schemas.Error, "description": "Busy; see `Retry-After`."},
         },
         openapi_extra=_body_schema(schemas.ReportRequest),
     )  # fmt: skip
@@ -702,9 +727,23 @@ def create_app(
         With `Accept: application/vnd.cyclonedx+json` the answer is a CycloneDX
         BOM with `vulnerabilities`.
         """
-        body = await _read_json(request, config.max_body_bytes, status=422, grpc=None)
-        accept = request.headers.get("accept", "")
-        return await run_in_threadpool(service.report, body, accept, key)
+        try:
+            await asyncio.wait_for(reports.acquire(), REPORT_WAIT_SECONDS)
+        except TimeoutError:
+            service.metrics.rejected.labels("busy").inc()
+            raise ApiError(
+                503, "busy",
+                f"{config.max_concurrent_reports} reports are being built and none finished "
+                f"within {int(REPORT_WAIT_SECONDS)} seconds: send this one again after "
+                "Retry-After seconds, or raise ADVISORIES_MAX_CONCURRENT_REPORTS",
+                headers={"Retry-After": REPORT_RETRY_AFTER},
+            ) from None  # fmt: skip
+        try:
+            body = await _read_json(request, config.max_body_bytes, status=422, grpc=None)
+            accept = request.headers.get("accept", "")
+            return await run_in_threadpool(service.report, body, accept, key)
+        finally:
+            reports.release()
 
     @app.get("/v1/status", tags=["state"], response_model=schemas.StatusAnswer, responses=_ERRORS)
     def status(key: Key = Depends(authenticate)) -> JSONResponse:
@@ -734,7 +773,10 @@ def create_app(
             body = await _read_json(request, 4096, status=422, grpc=None)
             full = isinstance(body, dict) and body.get("full") is True
         if not service.refresher.trigger(full=full):
-            raise ApiError(409, "refresh_running", "a refresh is running already")
+            raise ApiError(
+                409, "refresh_running",
+                "a refresh is running already: GET /v1/status shows its progress",
+            )  # fmt: skip
         log.event("refresh requested", key=key.name, full=full)
         return JSONResponse({"started": True}, status_code=202)
 

@@ -26,6 +26,7 @@ from advisories.upstream import Upstream, UpstreamError
 from advisories.versions import ordering_for
 
 MAX_TEXT = 1024
+FEEDS = ("kev", "epss")
 _UPSTREAM_WORKERS = 8
 
 
@@ -64,10 +65,17 @@ class Report:
     items: list[Item] = field(default_factory=list)
     coverage: list[dict[str, Any]] = field(default_factory=list)
     packages: list[Item] = field(default_factory=list)
+    # State of the KEV catalog and the EPSS scores the findings were joined with.
+    feeds: list[dict[str, Any]] = field(default_factory=list)
     generated: str = ""
 
     def as_json(self) -> dict[str, Any]:
-        return {"findings": self.findings, "coverage": self.coverage, "generated": self.generated}
+        return {
+            "findings": self.findings,
+            "coverage": self.coverage,
+            "feeds": self.feeds,
+            "generated": self.generated,
+        }
 
     def chunks(self, size: int = 500) -> Iterator[bytes]:
         """The JSON document of ``as_json`` in pieces, for answers too large to build at once."""
@@ -76,7 +84,7 @@ class Report:
             part = self.findings[start : start + size]
             text = ", ".join(json.dumps(finding, ensure_ascii=False) for finding in part)
             yield (", " + text if start else text).encode()
-        rest = {"coverage": self.coverage, "generated": self.generated}
+        rest = {"coverage": self.coverage, "feeds": self.feeds, "generated": self.generated}
         yield b"], " + json.dumps(rest, ensure_ascii=False).encode()[1:]
 
 
@@ -102,7 +110,10 @@ def items_from_list(body: dict[str, Any], existing: EcosystemLister, limit: int)
     if not isinstance(packages, list):
         raise InvalidRequest('the body needs a "packages" list or must be a CycloneDX BOM')
     if len(packages) > limit:
-        raise TooManyPackages(f"more than {limit} packages in one request")
+        raise TooManyPackages(
+            f"more than {limit} packages in one request: send them in several requests, "
+            "or raise ADVISORIES_MAX_REPORT_PACKAGES"
+        )
     items: list[Item] = []
     for position, entry in enumerate(packages):
         if not isinstance(entry, dict):
@@ -118,7 +129,9 @@ def items_from_list(body: dict[str, Any], existing: EcosystemLister, limit: int)
                 items.append(Item(error.label, purl, version or "", purl, None))
                 continue
             if resolved.version is None:
-                raise InvalidRequest(f"packages[{position}] has no version")
+                raise InvalidRequest(
+                    f'packages[{position}] has no version: put it in the purl or in "version"'
+                )
             items.append(
                 Item(resolved.ecosystem, resolved.name, resolved.version, purl, resolved.query)
             )
@@ -191,6 +204,14 @@ class _Builder:
         self.report = Report(generated=now_iso())
         feeds = view.feeds()
         self.epss_date = feeds["epss"].data_date if "epss" in feeds else None
+        for name in FEEDS:
+            held = feeds.get(name)
+            if held is None or held.updated is None or not held.records:
+                self.report.feeds.append({"name": name, "updated": None, "data_date": None})
+            else:
+                self.report.feeds.append(
+                    {"name": name, "updated": held.updated, "data_date": held.data_date}
+                )
         self._kev: dict[str, dict[str, Any]] = {}
         self._epss: dict[str, dict[str, Any] | None] = {}
         self._coverage: dict[str, dict[str, Any]] = {}

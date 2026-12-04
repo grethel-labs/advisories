@@ -138,9 +138,23 @@ class Coverage(BaseModel):
     packages: int
 
 
+class FeedState(BaseModel):
+    name: Literal["kev", "epss"]
+    updated: str | None = Field(
+        description=(
+            "Time of the last successful refresh of the feed. Null when the feed was never "
+            "loaded: then `kev.listed: false` and `epss: null` mean unknown, not absent."
+        )
+    )
+    data_date: str | None = Field(
+        description="Day the publisher gives for this state of the feed (YYYY-MM-DD), or null."
+    )
+
+
 class ReportAnswer(BaseModel):
     findings: list[Finding]
     coverage: list[Coverage]
+    feeds: list[FeedState]
     generated: str
 
 
