@@ -86,14 +86,14 @@ Shapes and errors are in [docs/api.md](../../docs/api.md).
 
 ## Points to know
 
-- **Tag and digest.** The image reference has the form `…:0.2.0@sha256:…`;
+- **Tag and digest.** The image reference has the form `…:0.3.0@sha256:…`;
   OpsTend runs a system service only from an image named by digest. OpsTend
   v0.35.2 and v0.37.4 kept only the digest of such a reference and offered no
   updates for it. From v0.39.0 on OpsTend keeps the tag as well
   (`image_parts` in `workloads/registry.py`), so its update check compares
   the tag with the tags in the registry and offers newer versions within
   `update: minor`. Read in the code of v0.42.3, not tried: an update it
-  installs names the image by the new tag (`…:0.3.0`), without digest. A new
+  installs names the image by the new tag (`…:0.3.1`), without digest. A new
   copy of this file in OpsTend brings the digest of the new release.
 - **HTTPS on the LAN.** The port is opened with `exposure: lan` so that
   OpsTend and other clients can reach it; `internal` would allow only the

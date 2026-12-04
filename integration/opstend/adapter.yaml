@@ -12,8 +12,7 @@ provides: [vulnerability-data]
 
 services:
   - name: server
-    # Fill in the digest of the published 0.3.0 image (release notes of v0.3.0).
-    image: ghcr.io/grethel-labs/advisories:0.3.0@sha256:DIGEST-OF-THE-0.3.0-RELEASE
+    image: ghcr.io/grethel-labs/advisories:0.3.0@sha256:b7ccbe659160a3c07e795781450fd687c18277709141f46b88b6f3babc2a525e
     # HTTPS only: the service makes its own authority and certificate at the first
     # start and keeps them in the volume. Plain HTTP is not published.
     ports:
