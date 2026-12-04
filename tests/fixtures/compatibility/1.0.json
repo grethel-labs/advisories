@@ -1,0 +1,89 @@
+{
+  "about": "What release 1.0 offers to clients and operators. tests/test_compatibility.py checks that the code still offers all of it; additions are allowed, removals and renames are not. See docs/compatibility.md.",
+  "routes": [
+    "GET /healthz",
+    "GET /readyz",
+    "POST /v1/query",
+    "POST /v1/querybatch",
+    "GET /v1/vulns/{vuln_id:path}",
+    "POST /v1/report",
+    "GET /v1/status",
+    "POST /v1/refresh",
+    "GET /metrics",
+    "GET /openapi.json"
+  ],
+  "unauthenticated": ["/healthz", "/readyz"],
+  "report": {
+    "answer": ["findings", "coverage", "feeds", "generated"],
+    "finding": ["package", "id", "aliases", "cve", "summary", "severity", "fixed", "kev", "epss", "references", "published", "modified"],
+    "package": ["ecosystem", "name", "version", "purl"],
+    "severity": ["level", "score", "vector", "source"],
+    "severity_levels": ["low", "medium", "high", "critical", "unknown"],
+    "severity_sources": ["cvss_v4", "cvss_v3", "cvss_v2", "database", "ecosystem", "none"],
+    "kev": ["listed", "date_added", "due_date", "ransomware"],
+    "epss": ["score", "percentile", "date"],
+    "coverage": ["ecosystem", "source", "updated", "newest", "packages"],
+    "coverage_sources": ["mirror", "upstream", "none"],
+    "feed": ["name", "updated", "data_date"],
+    "headers": ["X-Advisories-Source"],
+    "media_types": ["application/json", "application/vnd.cyclonedx+json"]
+  },
+  "status": {
+    "answer": ["version", "ready", "generated", "upstream", "refresh", "ecosystems", "feeds"],
+    "refresh": ["running", "interval_seconds", "progress"],
+    "progress": ["ecosystem", "number", "of", "phase", "unit", "done", "total"],
+    "ecosystem": ["name", "loaded", "updated", "age_seconds", "records"],
+    "feed": ["name", "updated", "age_seconds", "data_date", "records"],
+    "admin_answer": ["data_hosts", "mirror_bytes", "keys", "limits"],
+    "admin_ecosystem": ["packages", "full_load", "attempted", "error", "object_version", "ecosystems"],
+    "admin_feed": ["attempted", "error"]
+  },
+  "errors": {
+    "invalid_query": [400],
+    "invalid_body": [400, 422],
+    "unauthorized": [401],
+    "forbidden": [403],
+    "not_found": [404],
+    "refresh_running": [409],
+    "body_too_large": [413],
+    "too_many_packages": [413],
+    "unsupported_encoding": [415],
+    "rate_limited": [429],
+    "not_mirrored": [501],
+    "upstream_failed": [502],
+    "not_loaded": [503],
+    "busy": [503]
+  },
+  "settings": [
+    "data_dir", "host", "port", "ecosystems", "refresh_interval", "full_reload_interval",
+    "incremental_max_records", "osv_base_url", "kev_url", "epss_url", "upstream", "upstream_url",
+    "tls_cert_file", "tls_key_file", "initial_key", "initial_key_file", "max_body_bytes",
+    "max_batch_queries", "max_report_packages", "max_concurrent_reports", "rate_limit_per_minute",
+    "http_timeout", "max_download_bytes", "log_level", "log_format"
+  ],
+  "commands": [
+    "serve --host --port",
+    "refresh --full --ecosystem",
+    "status --json",
+    "key add --scope",
+    "key list",
+    "key revoke --force",
+    "bundle export",
+    "bundle import --manifest-sha256",
+    "query --purl --json"
+  ],
+  "global_options": ["--version", "--data-dir", "--config"],
+  "metrics": [
+    "advisories_source_records",
+    "advisories_source_last_success_timestamp_seconds",
+    "advisories_source_last_attempt_failed",
+    "advisories_feed_records",
+    "advisories_feed_last_success_timestamp_seconds",
+    "advisories_refresh_running",
+    "advisories_http_requests_total",
+    "advisories_http_request_duration_seconds",
+    "advisories_packages_total",
+    "advisories_rejected_requests_total",
+    "advisories_build_info"
+  ]
+}

@@ -22,9 +22,11 @@ FIRST EPSS scores, and answers from that copy. Queries do not leave the host.
   makes its own authority and certificate, or takes yours
   ([operations](docs/operations.md#tls)).
 
-Status: pre-release (0.x). What was measured and what was not is written down
-in [docs/differences.md](docs/differences.md), [docs/differential.md](docs/differential.md)
-and [docs/operations.md](docs/operations.md#measured).
+Status: 1.0. What stays the same between releases is in
+[docs/compatibility.md](docs/compatibility.md). What was measured and what was
+not is written down in [docs/differences.md](docs/differences.md),
+[docs/differential.md](docs/differential.md) and
+[docs/operations.md](docs/operations.md#measured).
 
 ## Quick start
 
@@ -78,7 +80,8 @@ SUSE, openSUSE, PyPI, npm, Go, crates.io, Maven, RubyGems, NuGet, Packagist.
 
 ## Documentation
 
-- [docs/api.md](docs/api.md) – endpoints, request and answer shapes, errors, package URLs
+- [docs/api.md](docs/api.md) – endpoints, standards, request and answer shapes, errors, package URLs
+- [docs/compatibility.md](docs/compatibility.md) – what stays the same between releases
 - [docs/operations.md](docs/operations.md) – configuration, keys, refresh, hosts without network, measurements
 - [docs/architecture.md](docs/architecture.md) – how the mirror and the matching work, and what the service defends against
 - [docs/differences.md](docs/differences.md) – where answers differ from api.osv.dev, and what was not tried

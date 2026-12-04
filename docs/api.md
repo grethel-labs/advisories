@@ -8,7 +8,8 @@ Authorization: Bearer <key>
 ```
 
 The machine-readable description is [`openapi.json`](openapi.json); the running
-service serves the same document at `GET /openapi.json`.
+service serves the same document at `GET /openapi.json`. What stays the same
+between releases of one major version is in [compatibility.md](compatibility.md).
 
 ## Standards
 
@@ -335,7 +336,7 @@ or `loaded=false`.
 
 ```json
 {
-  "version": "0.3.0",
+  "version": "1.0.0",
   "ready": true,
   "generated": "2026-12-03T10:15:00Z",
   "upstream": false,

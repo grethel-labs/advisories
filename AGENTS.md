@@ -22,6 +22,10 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pyt
   from the export. Do not parse and re-serialise records on the way out.
 - **The shape of `/v1/report` is fixed** (`docs/api.md`); a test checks field
   names and their order. Changing it breaks clients.
+- **The surface of 1.0 stays** (`docs/compatibility.md`). Never remove an
+  entry from `tests/fixtures/compatibility/1.0.json` to make a test pass;
+  removing or renaming an endpoint, field, error code, setting, command or
+  metric needs a new major version.
 - **`docs/openapi.json` is generated**: `uv run python scripts/export_openapi.py`.
 - **Tests run without network** and with warnings as errors; an unclosed
   SQLite connection fails the run. Close what you open.
