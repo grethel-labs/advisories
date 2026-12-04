@@ -149,6 +149,7 @@ def running(
 def _trusting(authority: Path) -> httpx.Client:
     """A client that trusts exactly this authority, not the public ones."""
     context = ssl.create_default_context(cafile=str(authority))
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     return httpx.Client(verify=context, timeout=10)
 
 
@@ -166,6 +167,7 @@ def test_a_client_that_trusts_the_authority_is_served(running: Running) -> None:
 def test_a_current_tls_version_is_spoken(running: Running) -> None:
     port = int(running.base.rsplit(":", 1)[1])
     context = ssl.create_default_context(cafile=str(running.authority))
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     with (
         socket.create_connection(("127.0.0.1", port), timeout=10) as raw,
         context.wrap_socket(raw, server_hostname="127.0.0.1") as wrapped,
@@ -249,8 +251,8 @@ def test_authority_and_certificate_are_made_once_and_kept(tmp_path: Path) -> Non
     assert sans.get_values_for_type(x509.DNSName) == ["advisories.example", "localhost"]
     constraints = authority.extensions.get_extension_for_class(x509.BasicConstraints).value
     assert (constraints.ca, constraints.path_length) == (True, 0)
-    for private in (files.ca_key, files.key):
-        assert private.stat().st_mode & 0o777 == 0o600
+    for written in (files.ca_key, files.key, files.ca, files.cert, files.names):
+        assert written.stat().st_mode & 0o777 == 0o600
 
 
 def test_a_new_name_gives_a_new_certificate_from_the_same_authority(tmp_path: Path) -> None:
@@ -304,6 +306,7 @@ def test_the_running_server_takes_a_renewed_certificate(tmp_path: Path) -> None:
     tls.ensure(files, tls.names_for([]))
     tls.issue(files, tls.names_for([]), days=10)
     context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(str(files.cert), str(files.key))
     server: Any = SimpleNamespace(config=SimpleNamespace(ssl=context))
     assert Renewer(config, server).check() is True

@@ -96,10 +96,11 @@ def _general_names(names: list[str]) -> list[x509.GeneralName]:
     return out
 
 
-def _write(path: Path, data: bytes, mode: int) -> None:
-    """Write next to the target and move into place, so a reader never sees half a file."""
+def _write(path: Path, data: bytes) -> None:
+    """Write next to the target and move into place, so a reader never sees half a file.
+    Only the service's user may read any of them, certificates included."""
     temporary = path.with_name(f".{path.name}.{secrets.token_hex(4)}")
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         with os.fdopen(descriptor, "wb") as stream:
             stream.write(data)
@@ -153,8 +154,8 @@ def make_authority(files: Files, now: datetime | None = None, days: int = CA_DAY
         .sign(key, hashes.SHA256())
     )
     files.folder.mkdir(parents=True, exist_ok=True)
-    _write(files.ca_key, _key_bytes(key), 0o600)
-    _write(files.ca, certificate.public_bytes(serialization.Encoding.PEM), 0o644)
+    _write(files.ca_key, _key_bytes(key))
+    _write(files.ca, certificate.public_bytes(serialization.Encoding.PEM))
 
 
 def issue(
@@ -187,9 +188,9 @@ def issue(
         )
         .sign(authority_key, hashes.SHA256())
     )
-    _write(files.key, _key_bytes(key), 0o600)
-    _write(files.cert, certificate.public_bytes(serialization.Encoding.PEM), 0o644)
-    _write(files.names, json.dumps(names).encode(), 0o644)
+    _write(files.key, _key_bytes(key))
+    _write(files.cert, certificate.public_bytes(serialization.Encoding.PEM))
+    _write(files.names, json.dumps(names).encode())
 
 
 def _days_left(path: Path, now: datetime) -> int:

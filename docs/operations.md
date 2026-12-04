@@ -118,8 +118,8 @@ With `ADVISORIES_TLS_AUTO=true` the service needs nothing from outside:
 - At the first start it makes an authority of this installation (EC P-256, ten
   years) and a server certificate it signs (825 days) for the names in
   `ADVISORIES_TLS_NAMES` and `localhost`, `127.0.0.1` and `::1`. Both are
-  kept in `tls/` of the data directory; the keys have mode 0600 and never
-  leave it.
+  kept in `tls/` of the data directory; all files there have mode 0600, and
+  the keys never leave it.
 - Clients trust the authority, not the server certificate. `advisories
   connection` prints, as JSON, the address (`url`, from the first of
   `ADVISORIES_TLS_NAMES` and the port), the authority (`ca_pem`), the names in

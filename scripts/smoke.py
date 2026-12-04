@@ -113,6 +113,7 @@ def main() -> None:
         check(url.startswith("https://"), "the connection data name an https address", url)
         check("BEGIN CERTIFICATE" in (found["ca_pem"] or ""), "they carry the authority")
         verify = ssl.create_default_context(cadata=found["ca_pem"])
+        verify.minimum_version = ssl.TLSVersion.TLSv1_2
         plain = url.replace("https://", "http://", 1)
         try:
             refused = httpx.get(plain + "/healthz", timeout=10).status_code >= 400
