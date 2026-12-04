@@ -37,10 +37,12 @@ The code is in `src/advisories/`:
 | `api.py`, `schemas.py`, `limits.py`, `metrics.py`, `keys.py` | The HTTP interface |
 | `upstream.py` | Optional forwarding to api.osv.dev |
 | `service.py`, `cli.py`, `config.py`, `log.py` | Running it |
+| `tls.py` | The service's own authority and certificate (`ADVISORIES_TLS_AUTO`) |
 
-Runtime dependencies: FastAPI, uvicorn, httpx, `packaging`, `packageurl-python`
-and `prometheus-client`, with what they need. Everything is pinned in
-`uv.lock`; `pyproject.toml` lets the resolver see only releases that were at
+Runtime dependencies: FastAPI, uvicorn, httpx, `packaging`, `packageurl-python`,
+`prometheus-client` and `cryptography` (to make the service's own
+certificates without starting other programs), with what they need.
+Everything is pinned in `uv.lock`; `pyproject.toml` lets the resolver see only releases that were at
 least two weeks old when the lock was made.
 
 ## The mirror
@@ -156,8 +158,8 @@ and its availability.
 | A stolen key | Keys are per client, named in the log, and can be revoked at once. `read` keys cannot start refreshes or see the detailed status. |
 | A request makes the service connect somewhere (SSRF) | No URL from a request, a BOM or a record is ever fetched. Outbound connections go only to the configured data hosts; redirects to other hosts are refused. |
 | A hostile or damaged archive (zip bomb, path traversal) | Archive members are never written to disk under their own names: they are read into memory one at a time, with limits on member size (256 MiB), total size and member count. Bundles accept only a fixed set of member names, plain files, and check size and SHA-256 of each before use. |
-| A broken or tampered download | Size limits, timeouts, the MD5 digest the storage host states, and JSON parsing of every record. A failed load leaves the previous data in place. TLS certificates are verified with the certificate store shipped by `certifi`. |
-| Oversized or flooding requests | Limits on body size, batch size and packages per report; a rate limit per key; request bodies are refused while they are still being read. Compressed request bodies are refused. |
+| A broken or tampered download | Size limits, timeouts, the MD5 digest the storage host states for archives and single records, the CRC-32 of zip members and of the EPSS gzip stream, and parsing of every record and feed. A KEV or EPSS document with fewer than half the entries held is refused unless a full refresh is asked for. A failed load leaves the previous data in place. TLS certificates are verified with the certificate store shipped by `certifi`. The checks are listed in [operations.md](operations.md#what-is-checked-before-data-is-used). |
+| Oversized or flooding requests | Limits on body size, batch size and packages per report; a rate limit per key; at most `max_concurrent_reports` reports built at once; request bodies are refused while they are still being read. Compressed request bodies are refused. |
 | Package lists leaking through logs | At the default level, logs contain counts, not package names. Keys and headers are never logged. |
 | A break-in through the service | The image runs as a non-root user with a read-only root file system and needs no capabilities. The service starts no other programs. It writes only below the data directory. |
 | A tampered image or dependency | Dependencies are pinned with hashes in `uv.lock`; base images are pinned by digest; GitHub Actions are pinned by commit. Released images are signed with cosign (keyless) and carry an SBOM and a provenance attestation. |
@@ -168,7 +170,8 @@ Not covered:
   published. The downloads are protected by TLS only; the sources do not sign
   them.
 - **Plain HTTP by default.** Without TLS settings the key travels readable.
-  See [operations.md](operations.md#tls).
+  `ADVISORIES_TLS_AUTO=true` gives HTTPS without any certificate from
+  outside. See [operations.md](operations.md#tls).
 - **Failed log-ins are not slowed down or locked out.** The rate limit counts
   per valid key; requests without a valid key are answered with 401 and
   counted in a metric.

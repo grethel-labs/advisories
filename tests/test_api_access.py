@@ -45,7 +45,11 @@ def test_every_endpoint_needs_a_key(
     response = api.client.request(method, path, headers=headers, json={})
     assert response.status_code == 401
     assert response.json() == {
-        "error": {"code": "unauthorized", "message": "a valid API key is required"}
+        "error": {
+            "code": "unauthorized",
+            "message": "a valid API key is required: send it as `Authorization: Bearer <key>`; "
+            "`advisories key add NAME` makes one",
+        }
     }
     assert response.headers["www-authenticate"] == "Bearer"
 
@@ -105,6 +109,7 @@ def test_status_shows_more_to_admin_keys(api: Api) -> None:
     assert full["keys"] == 2
     assert full["mirror_bytes"] > 0
     assert full["limits"]["max_batch_queries"] == 1000
+    assert full["limits"]["max_concurrent_reports"] == 2
     debian = next(entry for entry in full["ecosystems"] if entry["name"] == "Debian")
     assert debian["error"] is None
     assert debian["ecosystems"] >= 2
@@ -126,6 +131,50 @@ def test_body_size_limit(make_api: ApiFactory) -> None:
 
     streamed = api.client.post("/v1/report", content=chunks(), headers=api.read)
     assert streamed.status_code == 413
+
+
+def test_reports_built_at_once_are_bounded(
+    make_api: ApiFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+
+    from fastapi.testclient import TestClient
+
+    from advisories import api as api_module
+
+    api = make_api(max_concurrent_reports=1)
+    monkeypatch.setattr(api_module, "REPORT_WAIT_SECONDS", 0.2)
+    started, finish = threading.Event(), threading.Event()
+    original = api_module.Service.report
+
+    def slow(self: Any, *args: Any) -> Any:
+        started.set()
+        assert finish.wait(10)
+        return original(self, *args)
+
+    monkeypatch.setattr(api_module.Service, "report", slow)
+    body = {"packages": [{"ecosystem": "npm", "name": "left-pad", "version": "1.0.0"}]}
+    codes: list[int] = []
+    with TestClient(api.client.app) as client:
+        first = threading.Thread(
+            target=lambda: codes.append(
+                client.post("/v1/report", json=body, headers=api.read).status_code
+            )
+        )
+        first.start()
+        assert started.wait(10)
+        busy = client.post("/v1/report", json=body, headers=api.read)
+        finish.set()
+        first.join(10)
+        after = client.post("/v1/report", json=body, headers=api.read)
+    assert busy.status_code == 503
+    assert busy.headers["retry-after"] == "30"
+    assert busy.json()["error"]["code"] == "busy"
+    assert "ADVISORIES_MAX_CONCURRENT_REPORTS" in busy.json()["error"]["message"]
+    assert (codes, after.status_code) == ([200], 200)
+    # the refusal is counted like the other refusals
+    metrics = api.client.get("/metrics", headers=api.read).text
+    assert 'advisories_rejected_requests_total{reason="busy"} 1.0' in metrics
 
 
 def test_compressed_bodies_are_refused(api: Api) -> None:

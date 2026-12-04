@@ -81,7 +81,10 @@ def items_from_bom(bom: dict[str, Any], existing: EcosystemLister, limit: int) -
     packages that cannot be mapped to an OSV ecosystem are kept without a query."""
     components = _walk(bom.get("components"))
     if len(components) > limit:
-        raise TooManyPackages(f"more than {limit} components in one request")
+        raise TooManyPackages(
+            f"more than {limit} components in one request: split the BOM into several, each "
+            "with its operating-system component, or raise ADVISORIES_MAX_REPORT_PACKAGES"
+        )
     os_hint: OsHint | None = None
     for component in components:
         if component.get("type") == "operating-system":
@@ -220,6 +223,9 @@ def to_vdr(report: Report) -> dict[str, Any]:
         if entry["newest"]:
             value += f"; newest={entry['newest']}"
         coverage.append(_property(f"coverage:{entry['ecosystem']}", value))
+    for feed in report.feeds:
+        parts = [f"{key}={feed[key]}" for key in ("updated", "data_date") if feed[key]]
+        coverage.append(_property(f"feed:{feed['name']}", "; ".join(parts) or "loaded=false"))
     return {
         "$schema": f"http://cyclonedx.org/schema/bom-{SPEC_VERSION}.schema.json",
         "bomFormat": "CycloneDX",

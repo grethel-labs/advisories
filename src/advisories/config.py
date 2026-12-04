@@ -12,6 +12,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from advisories.ecosystems import DEFAULT_ECOSYSTEMS, KNOWN_ECOSYSTEMS, SUPPORTED_ECOSYSTEMS
+from advisories.tls import TlsError, check_name
 
 ENV_PREFIX = "ADVISORIES_"
 _DURATION = re.compile(r"(\d+)\s*([smhd]?)\Z")
@@ -48,12 +49,18 @@ class Config:
     upstream_url: str = "https://api.osv.dev"
     tls_cert_file: Path | None = None
     tls_key_file: Path | None = None
+    # Serve HTTPS with an authority and a certificate the service makes in data_dir/tls.
+    tls_auto: bool = False
+    # Addresses and names clients use; they go into that certificate.
+    tls_names: tuple[str, ...] = ()
     # A key installed at start, for unattended set-up. Prefer the file form.
     initial_key: str | None = field(default=None, repr=False)
     initial_key_file: Path | None = None
     max_body_bytes: int = 16 * 1024 * 1024
     max_batch_queries: int = 1000
     max_report_packages: int = 20000
+    # Reports built at the same time; more wait for a free place (memory grows with findings).
+    max_concurrent_reports: int = 2
     # Requests per minute and key; 0 switches the limit off.
     rate_limit_per_minute: int = 600
     http_timeout: int = 60
@@ -72,6 +79,17 @@ class Config:
     @property
     def work_dir(self) -> Path:
         return self.data_dir / "tmp"
+
+    @property
+    def tls_dir(self) -> Path:
+        return self.data_dir / "tls"
+
+    @property
+    def tls_mode(self) -> str:
+        """``auto`` (own authority), ``files`` (certificate given) or ``off`` (plain HTTP)."""
+        if self.tls_auto:
+            return "auto"
+        return "files" if self.tls_cert_file else "off"
 
     def data_hosts(self) -> list[str]:
         """Every host this configuration makes the service connect to."""
@@ -152,9 +170,22 @@ def _check(config: Config) -> None:
             raise ConfigError(f"{name}: not an http(s) URL")
     if bool(config.tls_cert_file) != bool(config.tls_key_file):
         raise ConfigError("tls_cert_file and tls_key_file must be set together")
+    if config.tls_auto and config.tls_cert_file:
+        raise ConfigError(
+            "tls_auto and tls_cert_file exclude each other: either the service makes its "
+            "certificate or it uses the one given"
+        )
+    for name in config.tls_names:
+        try:
+            check_name(name)
+        except TlsError as error:
+            raise ConfigError(f"tls_names: {error}") from error
     if not 0 < config.port < 65536:
         raise ConfigError("port: out of range")
-    for name in ("max_body_bytes", "max_batch_queries", "max_report_packages", "http_timeout"):
+    for name in (
+        "max_body_bytes", "max_batch_queries", "max_report_packages", "max_concurrent_reports",
+        "http_timeout",
+    ):  # fmt: skip
         if getattr(config, name) <= 0:
             raise ConfigError(f"{name}: must be positive")
     if config.rate_limit_per_minute < 0 or config.incremental_max_records < 0:

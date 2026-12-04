@@ -13,7 +13,13 @@ uv run pytest
 ```
 
 CI runs exactly these, builds the image on amd64 and arm64, and starts it with
-the test fixtures (`scripts/image_smoke.sh`). All of it has to pass.
+the test fixtures (`scripts/image_smoke.sh`). CodeQL (`security-extended`)
+looks at the Python code and the workflows. All of it has to pass, and code
+scanning has to show no open alert; an alert is fixed in the code, not
+dismissed.
+
+`tests/test_tls.py` makes its certificates with the `openssl` command, which
+has to be installed.
 
 ## Rules
 

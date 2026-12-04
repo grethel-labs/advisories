@@ -428,3 +428,59 @@ def test_server_errors_are_retried(tmp_path: Path) -> None:
     fetched = fetcher(handler, ["data.test"]).fetch("https://data.test/a", tmp_path / "a", 1000)
     assert (fetched.path.read_bytes(), fetched.size) == (b"data", 4)
     assert json.loads("[]") == answers
+
+
+def test_damaged_record_is_refused_and_the_data_kept(world: World) -> None:
+    world.refresh()
+    world.publish("npm", [*BASE, record("C-1", "2026-11-11T00:00:00Z")])
+    world.hosts.wrong_md5.add(f"{FakeHosts.OSV}/npm/C-1.json")
+    result = world.refresh()["npm"]
+    assert result == f"failed: DownloadError: {FakeHosts.OSV}/npm/C-1.json: checksum mismatch"
+    assert world.ids() == ["A-1", "A-2"]
+    assert len(world.hosts.seen("C-1.json")) == 4  # tried again before giving up
+    world.hosts.wrong_md5.clear()
+    assert world.refresh()["npm"] == "incremental"
+    assert world.ids() == ["A-1", "A-2", "C-1"]
+
+
+def test_a_document_compressed_for_the_transfer_is_not_compared_with_the_stored_digest(
+    tmp_path: Path,
+) -> None:
+    import gzip
+    from base64 import b64encode
+    from hashlib import md5
+
+    stored = gzip.compress(b'{"id": "A-1"}')
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        digest = b64encode(md5(stored, usedforsecurity=False).digest()).decode()
+        headers = {"content-encoding": "gzip", "x-goog-hash": f"md5={digest}"}
+        return httpx.Response(200, headers=headers, content=stored)
+
+    content, _ = fetcher(handler, ["data.test"]).read("https://data.test/a", 1000)
+    assert content == b'{"id": "A-1"}'
+
+
+def _kev(*cves: str) -> bytes:
+    entries = [{"cveID": cve, "dateAdded": "2026-11-20"} for cve in cves]
+    return json.dumps({"dateReleased": "2026-12-01", "vulnerabilities": entries}).encode()
+
+
+def test_a_feed_that_shrinks_to_less_than_half_is_refused(world: World) -> None:
+    world.hosts.files[FakeHosts.KEV] = _kev(*(f"CVE-2099-000{n}" for n in range(1, 7)))
+    assert world.refresh()["kev"] == "full"
+    world.hosts.files[FakeHosts.KEV] = _kev("CVE-2099-0001", "CVE-2099-0002")
+    result = world.refresh()["kev"]
+    assert result.startswith("failed: FeedError: KEV: the new document has 2 usable entries")
+    assert "advisories refresh --full" in result
+    feeds, _, _ = world.feeds()
+    assert (feeds["kev"].records, "fewer than half" in feeds["kev"].error) == (6, True)
+    # half of what is held is still taken
+    world.hosts.files[FakeHosts.KEV] = _kev("CVE-2099-0001", "CVE-2099-0002", "CVE-2099-0003")
+    assert world.refresh()["kev"] == "full"
+    # and a full refresh takes even less
+    world.hosts.files[FakeHosts.KEV] = _kev("CVE-2099-0001")
+    assert world.refresh()["kev"].startswith("failed: FeedError")
+    assert world.refresh(full=True)["kev"] == "full"
+    feeds, _, _ = world.feeds()
+    assert (feeds["kev"].records, feeds["kev"].error) == (1, None)

@@ -26,9 +26,8 @@ def adapter() -> dict[str, Any]:
 
 
 def test_adapter_matches_the_schema_of_opstend() -> None:
-    # adapter.schema.json is a copy of docs/reference/adapter.schema.json of OpsTend at
-    # v0.37.4-3-gd382f72, the branch that adds the slot "vulnerability-data". It differs
-    # from the schema of v0.35.2-9-gc0a5391 only by that slot.
+    # adapter.schema.json is a copy of docs/reference/adapter.schema.json of OpsTend
+    # v0.42.3, which has the slot "vulnerability-data".
     schema = json.loads((OPSTEND / "adapter.schema.json").read_text("utf-8"))
     jsonschema.Draft202012Validator.check_schema(schema)
     jsonschema.validate(adapter(), schema, cls=jsonschema.Draft202012Validator)
