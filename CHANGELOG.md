@@ -3,6 +3,13 @@
 Versions follow [Semantic Versioning](https://semver.org/). Releases below 1.0
 are pre-releases: anything may change between them.
 
+## Unreleased
+
+Changes on `main` after 0.2.0; the service code is unchanged.
+
+- `integration/opstend/adapter.yaml` and `examples/compose.yaml` name the 0.2.0
+  image by tag and digest.
+
 ## 0.2.0 - 2026-12-04
 
 - `/v1/report`: every coverage entry has the field `newest`, the day

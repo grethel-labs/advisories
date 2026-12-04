@@ -160,9 +160,9 @@ Tried once on 2026-12-04, from a checkout:
   and `/v1/report` answered with `coverage[].newest` 2024-07-01 for
   `Debian:10` and 2026-12-03 for `Debian:12`.
 
-The published image of 0.1.0 was checked on 2026-12-04 by the `verify-release`
-workflow, on linux/amd64 and linux/arm64: signature, SBOM attestation,
-provenance attestation, and the image test with fixture data.
+The published images of 0.1.0 and 0.2.0 were checked on 2026-12-04 by the
+`verify-release` workflow, on linux/amd64 and linux/arm64: signature, SBOM
+attestation, provenance attestation, and the image test with fixture data.
 
 ## Not tried
 
