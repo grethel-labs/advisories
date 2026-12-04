@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/logo-dark.svg">
+    <img src="assets/brand/logo-light.svg" alt="advisories by Grethel Labs" width="300">
+  </picture>
+</p>
+
 # advisories
 
 A small service that answers one question: **which known vulnerabilities affect
