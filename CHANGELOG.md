@@ -6,7 +6,7 @@ are pre-releases: anything may change between them.
 ## Unreleased
 
 - The OpsTend adapter runs the service with HTTPS only (`ADVISORIES_TLS_AUTO`,
-  port 8443, plain HTTP not published), has the setting `names` for the
+  port 8444, plain HTTP not published), has the setting `names` for the
   addresses in the certificate and the action `connection`, which prints the
   address and the authority. It needs an OpsTend that fills `names`, reads
   `connection` and trusts its `ca_pem` for the managed service; see

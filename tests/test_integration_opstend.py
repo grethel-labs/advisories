@@ -57,7 +57,7 @@ def test_adapter_settings_are_settings_of_the_service() -> None:
     assert set(fixed) <= known
     assert load_config(env=environment) == Config()
     config = load_config(env={**environment, **fixed})
-    assert (config.tls_mode, config.port) == ("auto", 8443)
+    assert (config.tls_mode, config.port) == ("auto", 8444)
     # the address clients use goes into the certificate
     names = next(setting for setting in document["settings"] if setting["name"] == "names")
     assert (names["env"], names["type"], names.get("required", False)) == (
@@ -84,8 +84,11 @@ def test_adapter_describes_how_the_image_runs() -> None:
     text = (OPSTEND / "adapter.yaml").read_text("utf-8")
     assert "Source: https://github.com/grethel-labs/advisories" in text
     # HTTPS only: the one published port is the TLS port; plain HTTP is not published
-    assert service["ports"] == [{"container": 8443, "exposure": "lan"}]
-    assert service["health"] == {"kind": "tcp", "port": 8443}
+    assert service["ports"] == [{"container": 8444, "exposure": "lan"}]
+    assert service["health"] == {"kind": "tcp", "port": 8444}
+    # OpsTend keeps these ports of a host for itself (SSH, its API and cluster traffic,
+    # `TAKEN_PORTS` in its workloads/plan.py) and places no application that publishes them
+    assert not {port["container"] for port in service["ports"]} & {22, 8443, 47471}
     assert document["update"] == "minor"
     assert document["architectures"] == ["amd64", "arm64"]
     dockerfile = (ROOT / "Dockerfile").read_text("utf-8")
@@ -93,7 +96,7 @@ def test_adapter_describes_how_the_image_runs() -> None:
     assert "ADVISORIES_DATA_DIR=/data" in dockerfile
     assert "EXPOSE 8080" in dockerfile
     # OpsTend's tests speak plain HTTP or TCP: on an HTTPS port only TCP fits
-    assert [(test["port"], test["path"]) for test in document["tests"]] == [(8443, "tcp")]
+    assert [(test["port"], test["path"]) for test in document["tests"]] == [(8444, "tcp")]
     for action in document["actions"]:
         assert action["command"][0] == "advisories"
     connection = next(action for action in document["actions"] if action["id"] == "connection")

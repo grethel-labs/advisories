@@ -15,10 +15,11 @@ services:
     image: ghcr.io/grethel-labs/advisories:0.3.0@sha256:b7ccbe659160a3c07e795781450fd687c18277709141f46b88b6f3babc2a525e
     # HTTPS only: the service makes its own authority and certificate at the first
     # start and keeps them in the volume. Plain HTTP is not published.
+    # 8444, not 8443: OpsTend itself listens on 8443 on the hosts it runs on.
     ports:
-      - {container: 8443, exposure: lan}
+      - {container: 8444, exposure: lan}
     env:
-      - {name: ADVISORIES_PORT, value: "8443"}
+      - {name: ADVISORIES_PORT, value: "8444"}
       - {name: ADVISORIES_TLS_AUTO, value: "true"}
     volumes:
       # The mirror is downloaded again by a refresh, and the first key comes from the
@@ -26,7 +27,7 @@ services:
       # is lost, the service makes a new authority, which clients take from the
       # action "connection".
       - {name: data, path: /data, backup: false}
-    health: {kind: tcp, port: 8443}
+    health: {kind: tcp, port: 8444}
     cpus: 2
     memory_mb: 1024
     user: "10001"
@@ -79,7 +80,7 @@ tests:
   # OpsTend's tests speak plain HTTP or open a TCP connection; the port speaks HTTPS only.
   - name: The HTTPS port accepts connections
     service: server
-    port: 8443
+    port: 8444
     path: tcp
 
 actions:

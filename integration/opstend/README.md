@@ -36,12 +36,12 @@ What was not done: the adapter was not installed on an OpsTend system.
 | --- | --- |
 | Slot | `provides: [vulnerability-data]` |
 | Image | `ghcr.io/grethel-labs/advisories`, pinned by tag and digest; user 10001, read-only root file system |
-| Port | 8443, HTTPS only, `exposure: lan`; plain HTTP is not published |
+| Port | 8444, HTTPS only, `exposure: lan`; plain HTTP is not published. Not 8443: OpsTend listens there on its own hosts and places no application that publishes it |
 | TLS | `ADVISORIES_TLS_AUTO=true`: authority and certificate made at the first start, kept in the volume under `tls/`; the setting `names` (`ADVISORIES_TLS_NAMES`) puts the host's addresses into the certificate |
 | Volume | `data` at `/data`, not in backups: the mirror is downloaded again, the first key comes from the secret at every start |
 | Outbound | `storage.googleapis.com`, `www.cisa.gov`, `epss.empiricalsecurity.com` |
 | Resources | 2 CPUs, 1,024 MB memory, 8 GB disk |
-| Health and tests | a TCP connection to 8443: OpsTend's checks speak plain HTTP, which this port does not answer |
+| Health and tests | a TCP connection to 8444: OpsTend's checks speak plain HTTP, which this port does not answer |
 | Actions | show the connection data (`advisories connection`), refresh now, show the mirror's state, list keys |
 | Updates | `update: minor` |
 
@@ -134,7 +134,7 @@ Shapes and errors are in [docs/api.md](../../docs/api.md).
 
 ```json
 {
-  "url": "https://192.0.2.10:8443",
+  "url": "https://192.0.2.10:8444",
   "ca_pem": "-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----\n",
   "tls": "auto",
   "names": ["192.0.2.10", "localhost", "127.0.0.1", "::1"],
@@ -144,7 +144,7 @@ Shapes and errors are in [docs/api.md](../../docs/api.md).
 ```
 
 `url` is built from the first entry of the setting `names` and the port;
-without `names` it is `https://localhost:8443`, which only clients inside the
+without `names` it is `https://localhost:8444`, which only clients inside the
 container can use. `ca_pem` is the authority's certificate, never a key. The
 object has the fields `url` and `ca_pem` that OpsTend reads from the action
 `connection` of the model service (`model_service.parse_connection`); the
