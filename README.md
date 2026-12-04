@@ -26,7 +26,8 @@ and [docs/operations.md](docs/operations.md#measured).
 
 ## Quick start
 
-With the container image:
+With the container image (if the registry asks for a login, see
+[what was not tried](docs/differences.md#not-tried)):
 
 ```sh
 mkdir -p secrets && openssl rand -hex 24 > secrets/initial_key && chmod 644 secrets/initial_key

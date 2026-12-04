@@ -3,6 +3,16 @@
 Versions follow [Semantic Versioning](https://semver.org/). Releases below 1.0
 are pre-releases: anything may change between them.
 
+## Unreleased
+
+Changes on `main` after 0.1.0; the service code is unchanged.
+
+- `integration/opstend/adapter.yaml` and `examples/compose.yaml` name the 0.1.0
+  image by tag and digest.
+- Workflow `verify-release`, started by hand: checks the signature, the SBOM
+  attestation and the provenance attestation of a published version and runs
+  the image test on linux/amd64 and linux/arm64.
+
 ## 0.1.0 - 2026-12-03
 
 First pre-release.

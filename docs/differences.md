@@ -149,11 +149,21 @@ against the real thing, on 2026-12-03:
 - Loading all sixteen default ecosystems from the real data hosts, and
   incremental refreshes afterwards.
 
+The published image of 0.1.0 was checked on 2026-12-04 by the `verify-release`
+workflow, on linux/amd64 and linux/arm64: signature, SBOM attestation,
+provenance attestation, and the image test with fixture data.
+
 ## Not tried
 
 - Running behind OpsTend: the adapter manifest is validated against OpsTend's
   schema and draft rules, but the adapter was not installed on an OpsTend
   system.
+- Pulling the image without a login: on 2026-12-04 the registry refused an
+  anonymous request, the package on ghcr.io was not public. The published
+  image was pulled and started only in the workflows of this repository, and
+  `examples/compose.yaml` was not started anywhere.
+- The published image against the real data hosts: the image test uses
+  fixture data; the full load was done from a checkout.
 - More than one server process on the same data directory.
 - Real BOMs written by Syft: the Syft test input is written by hand after
   Syft's source code and test data. The Trivy input is a real Trivy BOM.
