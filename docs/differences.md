@@ -136,6 +136,10 @@ with.
   mapping of these words to `low|medium|high|critical` is this service's choice.
 - KEV and EPSS are joined by CVE id through the record's id, `aliases` and
   `upstream`. A record without a CVE id among them gets neither.
+- `coverage[].newest` rests on the `published` times of the records. It was
+  looked at for the releases named in [api.md](api.md#how-recent-the-records-of-a-release-are),
+  not checked against the support dates of the distributions; for Ubuntu it
+  does not show which releases are out of standard support.
 
 ## Tried by hand only
 
@@ -148,6 +152,13 @@ against the real thing, on 2026-12-03:
   through `/v1/query` and `/v1/report`.
 - Loading all sixteen default ecosystems from the real data hosts, and
   incremental refreshes afterwards.
+
+Tried once on 2026-12-04, from a checkout:
+
+- A data directory written by 0.1.0, refreshed by 0.2.0: every ecosystem was
+  loaded in full again (4 min 35 s), the refresh after that changed nothing,
+  and `/v1/report` answered with `coverage[].newest` 2024-07-01 for
+  `Debian:10` and 2026-12-03 for `Debian:12`.
 
 The published image of 0.1.0 was checked on 2026-12-04 by the `verify-release`
 workflow, on linux/amd64 and linux/arm64: signature, SBOM attestation,
