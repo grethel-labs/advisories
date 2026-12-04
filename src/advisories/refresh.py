@@ -21,7 +21,7 @@ from advisories.config import Config
 from advisories.download import DownloadError, Fetcher, make_client
 from advisories.importer import ArchiveError, apply_changes, import_archive
 from advisories.progress import Progress
-from advisories.store import Mirror, Source
+from advisories.store import Feed, Mirror, Source
 from advisories.timeutil import age_seconds, to_ns
 
 # Changes this much older than the newest known record are looked at again, to
@@ -191,7 +191,23 @@ def refresh_source(
     return "incremental" if count else "current"
 
 
-def refresh_kev(mirror: Mirror, fetcher: Fetcher, config: Config) -> str:
+def _check_size(name: str, rows: int, known: Feed | None, *, full: bool) -> None:
+    """Refuse a feed that has shrunk to less than half of what is held.
+
+    KEV and EPSS are replaced as a whole and both only grow in normal use; a
+    document with far fewer entries is more likely cut short or broken at the
+    source than real. A full refresh takes it anyway.
+    """
+    held = known.records if known is not None and known.updated else 0
+    if not full and rows < held / 2:
+        raise feeds.FeedError(
+            f"{name.upper()}: the new document has {rows} usable entries, fewer than half of "
+            f"the {held} held, so the held ones are kept. If the source really shrank, take "
+            'it with `advisories refresh --full` or POST /v1/refresh {"full": true}'
+        )
+
+
+def refresh_kev(mirror: Mirror, fetcher: Fetcher, config: Config, *, full: bool = False) -> str:
     known = mirror.feed("kev")
     validator = known.validator if known is not None and known.updated else None
     content, etag = fetcher.read(config.kev_url, MAX_KEV_BYTES, validator=validator)
@@ -200,11 +216,12 @@ def refresh_kev(mirror: Mirror, fetcher: Fetcher, config: Config) -> str:
         mirror.note_feed("kev", None)
         return "current"
     rows, date = feeds.parse_kev(content)
+    _check_size("kev", len(rows), known, full=full)
     mirror.replace_kev(rows, date, etag)
     return "full"
 
 
-def refresh_epss(mirror: Mirror, fetcher: Fetcher, config: Config) -> str:
+def refresh_epss(mirror: Mirror, fetcher: Fetcher, config: Config, *, full: bool = False) -> str:
     known = mirror.feed("epss")
     validator = known.validator if known is not None and known.updated else None
     content, etag = fetcher.read(config.epss_url, MAX_EPSS_DOWNLOAD, validator=validator)
@@ -213,6 +230,7 @@ def refresh_epss(mirror: Mirror, fetcher: Fetcher, config: Config) -> str:
         mirror.note_feed("epss", None)
         return "current"
     rows, date = feeds.parse_epss(feeds.gunzip(content))
+    _check_size("epss", len(rows), known, full=full)
     mirror.replace_epss(rows, date, etag)
     return "full"
 
@@ -267,7 +285,7 @@ def run_refresh(
             if only is None:
                 for feed, refresher in (("kev", refresh_kev), ("epss", refresh_epss)):
                     try:
-                        outcome.results[feed] = refresher(mirror, fetcher, config)
+                        outcome.results[feed] = refresher(mirror, fetcher, config, full=full)
                     except (DownloadError, feeds.FeedError, httpx.HTTPError, OSError) as error:
                         reason = f"{type(error).__name__}: {error}"
                         mirror.note_feed(feed, reason)
