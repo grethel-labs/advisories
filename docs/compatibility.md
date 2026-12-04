@@ -37,7 +37,14 @@ on that list fails.
 
 - Every `ADVISORIES_*` variable and its TOML name, with its meaning.
 - The commands and options of `advisories` listed in the README.
-- The image `ghcr.io/grethel-labs/advisories:<version>`: port 8080, user
+- `advisories connection` prints a JSON object with `url` and `ca_pem` (and
+  `tls`, `names`, `certificate_days_left`, `authority_days_left`).
+- With `ADVISORIES_TLS_AUTO`, the authority in `tls/` of the data directory
+  is kept by every 1.x release: clients that trust it keep trusting the
+  service. The admin view of `/v1/status` has `tls` with `mode`, and with
+  `auto` also `names` and the days left.
+- Without TLS settings the service speaks plain HTTP, as 0.2.0 did.
+- The image `ghcr.io/grethel-labs/advisories:<version>`: port 8080 by default, user
   10001, data in `/data`, a read-only root file system, linux/amd64 and
   linux/arm64. There is no `latest` tag.
 - A data directory written by an earlier 1.x release (or by 0.2.0 and later)

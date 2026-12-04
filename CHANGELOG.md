@@ -12,7 +12,7 @@ settings, commands and data directory are unchanged.
 - [docs/compatibility.md](docs/compatibility.md) states what releases of major
   version 1 keep and what they can change.
   `tests/fixtures/compatibility/1.0.json` lists the routes, fields, error
-  codes, settings, commands and metrics of 1.0, and
+  codes, settings, commands, the connection data and metrics of 1.0, and
   `tests/test_compatibility.py` fails when one of them is gone. The same test
   checks that every route except `/healthz` and `/readyz` needs a key, that
   every error code the code can give is in the table of `docs/api.md` and that

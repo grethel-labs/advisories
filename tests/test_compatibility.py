@@ -21,7 +21,7 @@ from starlette.routing import Route
 from advisories.cli import _parser
 from advisories.config import Config
 from advisories.progress import Progress
-from conftest import Api
+from conftest import Api, ApiFactory
 from helpers import FIXTURES
 
 ROOT = Path(__file__).parent.parent
@@ -166,6 +166,18 @@ def test_commands_and_options() -> None:
         command = " ".join(word for word in words if not word.startswith("--"))
         assert command in offered, command
         assert _missing([w for w in words if w.startswith("--")], offered[command]) == [], line
+
+
+def test_connection_data_and_tls_status(make_api: ApiFactory) -> None:
+    from advisories.cli import connection
+
+    api = make_api(tls_auto=True, tls_names=("192.0.2.10",))
+    found = connection(api.config)
+    assert _missing(SURFACE["connection"], found) == []
+    assert found["url"] == f"https://192.0.2.10:{api.config.port}"
+    admin = api.client.get("/v1/status", headers=api.admin).json()
+    assert admin["tls"]["mode"] == "auto"
+    assert _missing(SURFACE["status"]["tls"], admin["tls"]) == []
 
 
 def test_metric_names(api: Api) -> None:
