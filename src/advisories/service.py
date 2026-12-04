@@ -92,9 +92,14 @@ class Refresher:
         interval = self._config.refresh_interval
         mirror = Mirror(self._config.mirror_path, readonly=True)
         try:
-            sources = mirror.sources()
+            with mirror.view() as view:
+                sources = view.sources
+                # data of version 0.1.0 lacks what the next refresh adds: do not wait
+                complete = all(view.newest(s) is not None for s in sources.values() if s.loaded)
         finally:
             mirror.close()
+        if not complete:
+            return 0.0
         ages = []
         for name in self._config.ecosystems:
             source = sources.get(name)

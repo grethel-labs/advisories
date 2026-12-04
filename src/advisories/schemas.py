@@ -127,6 +127,14 @@ class Coverage(BaseModel):
     ecosystem: str
     source: Literal["mirror", "upstream", "none"]
     updated: str | None
+    newest: str | None = Field(
+        description=(
+            "Day (YYYY-MM-DD, UTC) of the newest `published` time among the mirrored records "
+            "that affect a package of this release, or of the whole ecosystem when the name has "
+            "no release. Null when no such record has a publication time and for the sources "
+            "`upstream` and `none`. An old day means that the release no longer gets advisories."
+        )
+    )
     packages: int
 
 

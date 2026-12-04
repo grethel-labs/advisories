@@ -145,6 +145,19 @@ def _has_data(view: View, query: PackageQuery) -> bool:
     return any(query_selects(query.ecosystem, ecosystem) for ecosystem in source.ecosystems)
 
 
+def _newest(view: View, query: PackageQuery) -> str | None:
+    """The newest publication day among the records a query is matched against."""
+    source = view.sources[base_of(query.ecosystem)]
+    days = view.newest(source)
+    if not days:
+        return None
+    if query.expanded is not None:
+        found = [days.get(ecosystem) for ecosystem in query.expanded]
+    else:
+        found = [day for name, day in days.items() if query_selects(query.ecosystem, name)]
+    return max((day for day in found if day is not None), default=None)
+
+
 def fixed_from_record(record: dict[str, Any], query: PackageQuery) -> list[str]:
     """Fixed versions a record names for a package (used for forwarded answers)."""
     base = base_of(query.ecosystem)
@@ -207,6 +220,12 @@ class _Builder:
                 "ecosystem": item.ecosystem,
                 "source": source,
                 "updated": updated,
+                # read once per coverage entry, from what the last load recorded
+                "newest": (
+                    _newest(self.view, item.query)
+                    if source == "mirror" and item.query is not None
+                    else None
+                ),
                 "packages": 0,
             }
             self._coverage[item.ecosystem] = entry
@@ -215,7 +234,7 @@ class _Builder:
 
     def uncover(self, ecosystem: str) -> None:
         entry = self._coverage[ecosystem]
-        entry["source"], entry["updated"] = "none", None
+        entry["source"], entry["updated"], entry["newest"] = "none", None, None
 
     def _kev_of(self, cves: list[str]) -> dict[str, Any]:
         key = "\t".join(cves)

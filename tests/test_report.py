@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -11,12 +13,15 @@ import pytest
 from referencing import Registry, Resource
 
 from advisories import api as api_module
+from advisories.importer import import_archive
 from advisories.report import Report
+from advisories.store import Mirror
 from advisories.upstream import Upstream
 from conftest import Api, ApiFactory
-from helpers import EPSS_DATE, FIXTURES, schema
+from helpers import EPSS_DATE, FIXTURES, schema, write_archive
 
 CDX = "application/vnd.cyclonedx+json"
+COVERAGE_KEYS = ["ecosystem", "source", "updated", "newest", "packages"]
 FINDING_KEYS = [
     "package", "id", "aliases", "cve", "summary", "severity", "fixed", "kev", "epss",
     "references", "published", "modified",
@@ -31,6 +36,14 @@ def report(api: Api, body: Any, **headers: str) -> httpx.Response:
         "/v1/report", json=body, headers={**api.read, **headers}
     )
     return response
+
+
+def unanswered(ecosystem: str, count: int) -> dict[str, Any]:
+    """The coverage entry of packages nobody could answer for."""
+    return {
+        "ecosystem": ecosystem, "source": "none", "updated": None, "newest": None,
+        "packages": count,
+    }  # fmt: skip
 
 
 def packages(api: Api, *entries: dict[str, Any]) -> dict[str, Any]:
@@ -83,11 +96,12 @@ def test_answer_has_the_pinned_shape(api: Api) -> None:
     assert all(f["kev"] == {"listed": False, "date_added": None, "due_date": None,
                             "ransomware": False} for f in jinja)  # fmt: skip
     assert all(f["epss"] is None for f in jinja)
+    assert [list(entry) for entry in answer["coverage"]] == [COVERAGE_KEYS] * 2
     assert answer["coverage"] == [
         {"ecosystem": "npm", "source": "mirror", "updated": answer["coverage"][0]["updated"],
-         "packages": 1},
+         "newest": "2026-10-01", "packages": 1},
         {"ecosystem": "PyPI", "source": "mirror", "updated": answer["coverage"][1]["updated"],
-         "packages": 1},
+         "newest": answer["coverage"][1]["newest"], "packages": 1},
     ]  # fmt: skip
     assert answer["coverage"][0]["updated"].endswith("Z")
 
@@ -178,13 +192,12 @@ def test_what_cannot_be_answered_is_counted_not_dropped(api: Api) -> None:
     )
     assert answer["findings"] == []
     assert answer["coverage"] == [
-        {"ecosystem": "Hex", "source": "none", "updated": None, "packages": 2},
-        {"ecosystem": "NotAnEcosystem", "source": "none", "updated": None, "packages": 1},
-        {"ecosystem": "unmapped:generic", "source": "none", "updated": None, "packages": 1},
-        {"ecosystem": "unmapped:rpm/fedora", "source": "none", "updated": None, "packages": 1},
-        {"ecosystem": "Debian:99", "source": "none", "updated": None, "packages": 1},
-        {"ecosystem": "SUSE:Linux Enterprise Server 15 SP9", "source": "none", "updated": None,
-         "packages": 1},
+        unanswered("Hex", 2),
+        unanswered("NotAnEcosystem", 1),
+        unanswered("unmapped:generic", 1),
+        unanswered("unmapped:rpm/fedora", 1),
+        unanswered("Debian:99", 1),
+        unanswered("SUSE:Linux Enterprise Server 15 SP9", 1),
     ]  # fmt: skip
 
 
@@ -253,8 +266,8 @@ def test_trivy_bom(api: Api) -> None:
     answer = bom_report(api, "trivy-debian.cdx.json")
     # Debian 10 is not among the fixture records, RubyGems is.
     assert answer["coverage"] == [
-        {"ecosystem": "Debian:10", "source": "none", "updated": None, "packages": 5},
-        {"ecosystem": "RubyGems", "source": "mirror", "packages": 1,
+        unanswered("Debian:10", 5),
+        {"ecosystem": "RubyGems", "source": "mirror", "packages": 1, "newest": "2026-10-01",
          "updated": answer["coverage"][1]["updated"]},
     ]  # fmt: skip
     assert answer["findings"] == []
@@ -515,8 +528,9 @@ def test_report_through_the_osv_api(make_api: ApiFactory) -> None:
     assert hex_finding["fixed"] == ["1.7.2"]
     assert hex_finding["cve"] == "CVE-2099-0100"
     assert answer["coverage"] == [
-        {"ecosystem": "Hex", "source": "upstream", "updated": answer["generated"], "packages": 2},
-        {"ecosystem": "npm", "source": "mirror", "packages": 1,
+        {"ecosystem": "Hex", "source": "upstream", "updated": answer["generated"],
+         "newest": None, "packages": 2},
+        {"ecosystem": "npm", "source": "mirror", "packages": 1, "newest": "2026-10-01",
          "updated": answer["coverage"][1]["updated"]},
     ]  # fmt: skip
 
@@ -527,9 +541,7 @@ def test_report_says_so_when_forwarding_fails(make_api: ApiFactory) -> None:
 
     api = make_api(upstream=Upstream("https://osv.invalid", transport=httpx.MockTransport(handler)))
     answer = packages(api, {"purl": "pkg:hex/phoenix@1.7.0"})
-    assert answer["coverage"] == [
-        {"ecosystem": "Hex", "source": "none", "updated": None, "packages": 1}
-    ]
+    assert answer["coverage"] == [unanswered("Hex", 1)]
 
 
 @pytest.mark.parametrize("limit", [0, 1])
@@ -589,9 +601,176 @@ def test_a_sample_question_is_answered_under_the_ecosystem_that_was_asked(api: A
             "ecosystem": "Debian:12",
             "source": "mirror",
             "updated": answer["coverage"][0]["updated"],
+            "newest": answer["coverage"][0]["newest"],
             "packages": 1,
         }
     ]
     assert answer["coverage"][0]["updated"] is not None
     assert answer["findings"]
     assert {finding["package"]["ecosystem"] for finding in answer["findings"]} == {"Debian:12"}
+
+
+# --- how recent the records of a release are ---
+
+
+def advisory(
+    vuln_id: str, published: str | None, *packages: tuple[str, str], **extra: Any
+) -> dict[str, Any]:
+    record: dict[str, Any] = {
+        "id": vuln_id,
+        # every record was touched last week: a release that gets no advisories
+        # any more still has records with a recent ``modified``
+        "modified": "2026-11-28T00:00:00Z",
+        "affected": [
+            {
+                "package": {"ecosystem": ecosystem, "name": name},
+                "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "9"}]}],
+            }
+            for ecosystem, name in packages
+        ],
+        **extra,
+    }
+    if published is not None:
+        record["published"] = published
+    return record
+
+
+AGING: dict[str, list[dict[str, Any]]] = {
+    "Debian": [
+        advisory("DLA-9001-1", "2024-03-02T09:00:00Z", ("Debian:10", "zlib")),
+        advisory("DLA-9002-1", "2024-06-15T23:59:59Z", ("Debian:10", "curl")),
+        advisory("DSA-9003-1", "2026-11-20T08:00:00Z", ("Debian:12", "zlib")),
+        advisory("DSA-9004-1", "2026-10-02T08:00:00+02:00", ("Debian:12", "curl")),
+        # counted for neither release: withdrawn, or without a publication time
+        advisory(
+            "DSA-9005-1",
+            "2026-12-01T00:00:00Z",
+            ("Debian:10", "zlib"),
+            ("Debian:12", "zlib"),
+            withdrawn="2026-12-02T00:00:00Z",
+        ),
+        advisory("DEBIAN-CVE-2099-9006", None, ("Debian:10", "zlib"), ("Debian:11", "zlib")),
+    ],
+    "PyPI": [
+        advisory("PYSEC-2099-9007", "2025-03-03T00:00:00Z", ("PyPI", "alpha")),
+        advisory("PYSEC-2099-9008", "2026-02-02T00:00:00Z", ("PyPI", "beta")),
+    ],
+    "Ubuntu": [
+        advisory("USN-9009-1", "2026-01-10T00:00:00Z", ("Ubuntu:22.04:LTS", "zlib")),
+        advisory("USN-9010-1", "2026-05-05T00:00:00Z", ("Ubuntu:Pro:22.04:LTS", "zlib")),
+        advisory("USN-9011-1", "2023-04-04T00:00:00Z", ("Ubuntu:18.04:LTS", "zlib")),
+    ],
+    "Red Hat": [
+        advisory(
+            "RHSA-2099:9012", "2026-08-08T00:00:00Z", ("Red Hat:enterprise_linux:9::baseos", "zlib")
+        ),
+        advisory(
+            "RHSA-2099:9013",
+            "2026-09-09T00:00:00Z",
+            ("Red Hat:enterprise_linux:9::appstream", "curl"),
+        ),
+        advisory(
+            "RHSA-2099:9014", "2022-02-02T00:00:00Z", ("Red Hat:enterprise_linux:7::server", "zlib")
+        ),
+    ],
+}
+
+
+@pytest.fixture(scope="module")
+def aging_mirror(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Mirror]:
+    directory: Path = tmp_path_factory.mktemp("aging")
+    mirror = Mirror(directory / "mirror.db")
+    mirror.ensure_sources(AGING)
+    for name, records in AGING.items():
+        archive = write_archive(directory / "archives" / f"{name}.zip", records)
+        import_archive(mirror, name, archive, work_dir=directory / "tmp")
+    yield mirror
+    mirror.close()
+
+
+@pytest.fixture
+def aging(make_api: ApiFactory, aging_mirror: Mirror) -> Api:
+    return make_api(aging_mirror, ecosystems=tuple(AGING))
+
+
+def newest(api: Api, *entries: dict[str, Any]) -> dict[str, tuple[str, str | None]]:
+    answer = packages(api, *entries)
+    return {entry["ecosystem"]: (entry["source"], entry["newest"]) for entry in answer["coverage"]}
+
+
+def test_release_that_gets_no_advisories_any_more_shows_an_old_day(aging: Api) -> None:
+    answer = packages(aging, {"ecosystem": "Debian:10", "name": "bash", "version": "5.0-4"})
+    # covered, nothing found: only the day tells this apart from a release that is looked after
+    assert answer["findings"] == []
+    assert answer["coverage"] == [
+        {
+            "ecosystem": "Debian:10",
+            "source": "mirror",
+            "updated": answer["coverage"][0]["updated"],
+            "newest": "2024-06-15",
+            "packages": 1,
+        }
+    ]
+
+
+def test_current_release_shows_a_recent_day(aging: Api) -> None:
+    assert newest(
+        aging,
+        {"ecosystem": "Debian:12", "name": "zlib", "version": "1"},
+        {"purl": "pkg:deb/debian/curl@8.0?distro=debian-12.5"},
+    ) == {"Debian:12": ("mirror", "2026-11-20")}
+
+
+def test_ecosystem_without_releases_counts_all_its_records(aging: Api) -> None:
+    assert newest(aging, {"purl": "pkg:pypi/gamma@1.0"}) == {"PyPI": ("mirror", "2026-02-02")}
+    # asked without a release, a distribution is one ecosystem as well
+    assert newest(aging, {"ecosystem": "Debian", "name": "zlib", "version": "1"}) == {
+        "Debian": ("mirror", "2026-11-20")
+    }
+
+
+def test_the_day_follows_the_records_a_question_is_matched_against(aging: Api) -> None:
+    question = {"name": "zlib", "version": "1"}
+    assert newest(
+        aging,
+        {"ecosystem": "Ubuntu:22.04:LTS", **question},
+        {"ecosystem": "Ubuntu:22.04", **question},  # also the records of Ubuntu Pro
+        {"ecosystem": "Ubuntu:18.04:LTS", **question},
+        # the repositories of one Red Hat release
+        {"purl": "pkg:rpm/redhat/zlib@1.2.11-40.el9?distro=rhel-9.4"},
+        {"purl": "pkg:rpm/redhat/zlib@1.2.7-21.el7?distro=rhel-7.9"},
+    ) == {
+        "Ubuntu:22.04:LTS": ("mirror", "2026-01-10"),
+        "Ubuntu:22.04": ("mirror", "2026-05-05"),
+        "Ubuntu:18.04:LTS": ("mirror", "2023-04-04"),
+        "Red Hat:enterprise_linux:9": ("mirror", "2026-09-09"),
+        "Red Hat:enterprise_linux:7": ("mirror", "2022-02-02"),
+    }
+
+
+def test_no_day_without_a_record_that_has_one(aging: Api) -> None:
+    assert newest(
+        aging,
+        # the only record of Debian 11 has no publication time
+        {"ecosystem": "Debian:11", "name": "zlib", "version": "1"},
+        # no record at all for this release: the mirror cannot answer for it
+        {"ecosystem": "Debian:9", "name": "zlib", "version": "1"},
+        {"ecosystem": "Hex", "name": "plug", "version": "1"},
+    ) == {"Debian:11": ("mirror", None), "Debian:9": ("none", None), "Hex": ("none", None)}
+
+
+def test_cyclonedx_answer_carries_the_day(aging: Api) -> None:
+    bom = {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "components": [
+            {"type": "library", "name": "bash", "version": "5.0-4",
+             "purl": "pkg:deb/debian/bash@5.0-4?distro=debian-10"},
+            {"type": "library", "name": "x", "version": "1", "purl": "pkg:generic/x@1"},
+        ],
+    }  # fmt: skip
+    response = report(aging, bom, Accept=CDX)
+    assert response.status_code == 200, response.text
+    properties = {p["name"]: p["value"] for p in response.json()["metadata"]["properties"]}
+    assert properties["advisories:coverage:Debian:10"].endswith("; newest=2024-06-15")
+    assert "newest" not in properties["advisories:coverage:unmapped:generic"]

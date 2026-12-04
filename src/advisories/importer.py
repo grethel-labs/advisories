@@ -22,9 +22,9 @@ from typing import Any, BinaryIO
 from advisories.ecosystems import base_of, match_name
 from advisories.index import Entry, build_group, decode_group, entry_from_affected
 from advisories.progress import Step
-from advisories.store import Generation, Mirror, deflate, inflate
+from advisories.store import Generation, Mirror, deflate, inflate, merge_newest
 from advisories.summary import summarize
-from advisories.timeutil import now_iso, to_ns
+from advisories.timeutil import day_of, now_iso, to_ns, tomorrow
 from advisories.versions import Ordering, ordering_for
 
 log = logging.getLogger("advisories.import")
@@ -128,6 +128,11 @@ class Parsed:
     summary: str
     # (ecosystem, match name) -> entries; empty for a withdrawn record
     entries: dict[tuple[str, str], list[Entry]]
+    # the record's ``published`` time, if it has a usable one
+    published: str | None = None
+
+    def ecosystems(self) -> set[str]:
+        return {ecosystem for ecosystem, _ in self.entries}
 
 
 def parse_record(source: str, content: bytes) -> Parsed | None:
@@ -165,7 +170,11 @@ def parse_record(source: str, content: bytes) -> Parsed | None:
             key = (ecosystem, match_name(source, name))
             entries.setdefault(key, []).append(entry_from_affected(vuln_id, affected))
     summary = json.dumps(summarize(record), separators=(",", ":"), ensure_ascii=False)
-    return Parsed(vuln_id, modified, modified_ns, withdrawn, summary, entries)
+    published = record.get("published")
+    return Parsed(
+        vuln_id, modified, modified_ns, withdrawn, summary, entries,
+        published if isinstance(published, str) else None,
+    )  # fmt: skip
 
 
 def _pack_entry(entry: Entry) -> bytes:
@@ -252,6 +261,7 @@ def import_archive(
     stage = _Stage(work_dir / f"stage-{generation.source.id}.db")
     skipped = 0
     watermark = 0
+    latest = tomorrow()  # a publication day after that is a mistake in the record
     try:
         batch: list[tuple[str, str, int, str, bytes]] = []
         size = 0
@@ -272,6 +282,9 @@ def import_archive(
             for key, entries in parsed.entries.items():
                 for entry in entries:
                     stage.add(key, entry)
+            merge_newest(
+                generation.newest, parsed.ecosystems(), day_of(parsed.published, latest=latest)
+            )
             if len(batch) >= 2000 or size >= 32 * 1024 * 1024:
                 generation.add_records(batch)
                 batch, size = [], 0
@@ -319,6 +332,8 @@ def apply_changes(mirror: Mirror, source: str, changes: dict[str, bytes | None])
     try:
         touched: dict[tuple[str, str], list[Entry]] = {}
         changed_ids: set[str] = set()
+        newest: dict[str, str] = {}
+        latest = tomorrow()
         watermark = live.watermark
         applied = 0
         for vuln_id, content in changes.items():
@@ -347,6 +362,7 @@ def apply_changes(mirror: Mirror, source: str, changes: dict[str, bytes | None])
             applied += 1
             for key, entries in parsed.entries.items():
                 touched.setdefault(key, []).extend(entries)
+            merge_newest(newest, parsed.ecosystems(), day_of(parsed.published, latest=latest))
         ecosystems = set(live.ecosystems)
         for (ecosystem, name), added in touched.items():
             row = db.execute(
@@ -373,6 +389,8 @@ def apply_changes(mirror: Mirror, source: str, changes: dict[str, bytes | None])
             f"groups = (SELECT count(*) FROM {groups}), ecosystems = ? WHERE id = ?",
             (moment, moment, watermark, json.dumps(sorted(ecosystems)), live.id),
         )
+        if newest:
+            mirror.add_newest(live, newest)
         db.execute("COMMIT")
     except BaseException:
         db.execute("ROLLBACK")
