@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from advisories import __version__, log
+from advisories import __version__, log, tls
 from advisories.bundle import BundleError, export_bundle, import_bundle
 from advisories.config import Config, ConfigError, load_config
 from advisories.download import DownloadError
@@ -65,6 +65,11 @@ def _parser() -> argparse.ArgumentParser:
         "--manifest-sha256",
         metavar="HEX",
         help="refuse the bundle unless its manifest has this digest",
+    )
+
+    commands.add_parser(
+        "connection",
+        help="print, as JSON, the address and the certificate authority a client needs",
     )
 
     query = commands.add_parser("query", help="look one package up in the mirror")
@@ -262,6 +267,36 @@ def _query(config: Config, arguments: argparse.Namespace) -> int:
     return 0
 
 
+def connection(config: Config) -> dict[str, Any]:
+    """What a client needs to reach the service: its address and, when the service made
+    its own certificate, the authority to trust (PEM). The key is not part of it."""
+    if config.tls_names:
+        host = config.tls_names[0]
+    elif config.host not in ("0.0.0.0", "::"):  # noqa: S104 - compared, not bound
+        host = config.host
+    else:
+        host = "localhost"
+    if config.tls_mode == "off":
+        shown = f"[{host}]" if ":" in host else host
+        return {"url": f"http://{shown}:{config.port}", "ca_pem": None, "tls": "off"}
+    found: dict[str, Any] = {
+        "url": tls.url(host, config.port),
+        "ca_pem": None,
+        "tls": config.tls_mode,
+    }
+    if config.tls_mode == "auto":
+        files = tls.Files(config.tls_dir)
+        tls.ensure(files, tls.names_for(config.tls_names))
+        found["ca_pem"] = files.ca.read_text("ascii")
+        found.update(tls.describe(files))
+    return found
+
+
+def _connection(config: Config, arguments: argparse.Namespace) -> int:
+    print(json.dumps(connection(config), indent=2))
+    return 0
+
+
 _COMMANDS = {
     "serve": _serve,
     "refresh": _refresh,
@@ -269,6 +304,7 @@ _COMMANDS = {
     "key": _key,
     "bundle": _bundle,
     "query": _query,
+    "connection": _connection,
 }
 
 

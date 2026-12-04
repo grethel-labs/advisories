@@ -87,9 +87,10 @@ Shapes and errors are in [docs/api.md](../../docs/api.md).
 - **Plain HTTP on the LAN.** The port is opened with `exposure: lan` so that
   OpsTend and other clients can reach it; `internal` would allow only the
   application's own containers. The key then travels unencrypted inside the
-  network. The service can serve TLS
-  (`ADVISORIES_TLS_CERT_FILE`, `ADVISORIES_TLS_KEY_FILE`), but the adapter
-  does not set it up.
+  network. The service of 0.3.0 and later can serve HTTPS with an authority
+  and certificate it makes itself (`ADVISORIES_TLS_AUTO`,
+  `ADVISORIES_TLS_NAMES`, `advisories connection`), but this adapter, which
+  names the 0.2.0 image, does not set it up.
 - **First start.** Until the first load is done, `/readyz` answers 503,
   queries answer 503 with `Retry-After`, and `/v1/report` answers with
   coverage `none`. `/healthz` answers 200 from the start, and the two tests of

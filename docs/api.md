@@ -27,7 +27,7 @@ service serves the same document at `GET /openapi.json`.
 | `Retry-After` | seconds ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#field.retry-after)) |
 | `GET /metrics` | [Prometheus text format 0.0.4](https://prometheus.io/docs/instrumenting/exposition_formats/), or [OpenMetrics 1.0](https://github.com/prometheus/OpenMetrics/blob/main/specification/OpenMetrics.md) on request |
 | `GET /openapi.json` | [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0) |
-| HTTPS | TLS as served by uvicorn with the certificate and key given (see [operations.md](operations.md#tls)) |
+| HTTPS | TLS 1.2 or 1.3 (older versions are refused), with the certificate given or one the service makes itself, signed by its own authority (X.509, EC P-256; see [operations.md](operations.md#tls)) |
 
 | Endpoint | Purpose | Scope |
 | --- | --- | --- |
@@ -368,7 +368,10 @@ two thirds of the download).
 With an admin key each ecosystem also has `packages`, `full_load`,
 `attempted`, `error`, `object_version` and `ecosystems`; each feed `attempted`
 and `error`; and the document has `data_hosts`, `mirror_bytes`, `keys`,
-`limits` and the outcome of the last refresh in `refresh.last`.
+`limits`, `tls` (`mode`: `auto`, `files` or `off`; with `auto` also `names`,
+`certificate_days_left`, `authority_days_left` and a `warning` within a year of
+the end of the authority) and the outcome of the last refresh in
+`refresh.last`.
 
 ## `POST /v1/refresh`
 

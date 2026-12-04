@@ -26,7 +26,9 @@ In short:
   `api.osv.dev` when forwarding is switched on). It never fetches a URL that
   came in a request.
 - Downloaded archives and bundles are treated as untrusted input.
-- Without TLS settings the service speaks plain HTTP.
+- Without TLS settings the service speaks plain HTTP. With
+  `ADVISORIES_TLS_AUTO=true` it serves HTTPS with an authority and certificate
+  it makes itself; `advisories connection` prints the authority for clients.
 
 ## Checking a release
 

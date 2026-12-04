@@ -23,13 +23,25 @@ The answers keep every field of 0.2.0 and gain one.
 - A KEV or EPSS document with fewer than half the entries held is refused and
   the held entries stay. `advisories refresh --full` or
   `POST /v1/refresh {"full": true}` takes it anyway.
+- HTTPS without certificates from elsewhere: with `ADVISORIES_TLS_AUTO=true`
+  the service makes an authority of its own and a server certificate it signs
+  for the names in `ADVISORIES_TLS_NAMES` (and `localhost`, `127.0.0.1`,
+  `::1`), keeps both in `tls/` of the data directory, renews the server
+  certificate at start and once a day while it runs, and serves only HTTPS.
+  The new command `advisories connection` prints, as JSON, the address and
+  the authority (`ca_pem`) a client needs. Any HTTPS is TLS 1.2 or newer. The
+  admin view of `/v1/status` has `tls`.
+- New runtime dependency `cryptography` (50.0.2), to make these certificates
+  without starting other programs.
 - Error messages of the service's own errors say what to do, for example
   which setting to raise. The `error.code` values are unchanged; messages on
   the OSV endpoints that api.osv.dev also gives are unchanged.
 - Documentation: the standard behind every interface (`docs/api.md`), the
   checks of downloads, what happens while a data host is down and where the
   age of the data shows (`docs/operations.md`), every error code in the table.
-- Tests: HTTPS with a certificate of an own authority (`tests/test_tls.py`),
+- Tests: HTTPS with a certificate of an own authority and with the service's
+  own one (`tests/test_tls.py`); the image test also runs the image with
+  `ADVISORIES_TLS_AUTO` and checks it with the output of `advisories connection`,
   and the answers OpsTend's slot contract `vulnerability-data` relies on
   (`tests/test_opstend_contract.py`).
 - CodeQL looks at the Python code and the workflows on every change.

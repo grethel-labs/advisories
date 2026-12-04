@@ -20,7 +20,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 
-from advisories import __version__, cyclonedx, log, schemas
+from advisories import __version__, cyclonedx, log, schemas, tls
 from advisories.config import Config
 from advisories.engine import (
     NotLoaded,
@@ -504,6 +504,9 @@ class Service:
         if admin:
             refresh.update(self.refresher.describe())
             status["data_hosts"] = self.config.data_hosts()
+            status["tls"] = {"mode": self.config.tls_mode}
+            if self.config.tls_mode == "auto":
+                status["tls"].update(tls.describe(tls.Files(self.config.tls_dir)))
             status["mirror_bytes"] = _file_size(self.mirror)
             status["keys"] = sum(1 for entry in self.keys.list() if entry.revoked is None)
             status["limits"] = {

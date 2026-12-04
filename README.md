@@ -18,8 +18,9 @@ FIRST EPSS scores, and answers from that copy. Queries do not leave the host.
   mirrored and is off by default.
 - **Sealed.** One container, one data directory, no shell commands. The image
   runs as a non-root user with a read-only root file system. Every call except
-  the two health endpoints needs an API key. HTTPS with a certificate of your
-  own authority is a setting away ([operations](docs/operations.md#tls)).
+  the two health endpoints needs an API key. HTTPS is one setting: the service
+  makes its own authority and certificate, or takes yours
+  ([operations](docs/operations.md#tls)).
 
 Status: pre-release (0.x). What was measured and what was not is written down
 in [docs/differences.md](docs/differences.md), [docs/differential.md](docs/differential.md)
@@ -94,6 +95,7 @@ advisories status [--json]
 advisories key add NAME [--scope read|admin] | list | revoke NAME [--force]
 advisories bundle export FILE | import FILE [--manifest-sha256 HEX]
 advisories query ECOSYSTEM NAME [VERSION] | --purl PURL [--json]
+advisories connection                    address and certificate authority for clients, as JSON
 ```
 
 ## Licence

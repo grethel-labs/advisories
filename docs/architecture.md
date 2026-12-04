@@ -37,10 +37,12 @@ The code is in `src/advisories/`:
 | `api.py`, `schemas.py`, `limits.py`, `metrics.py`, `keys.py` | The HTTP interface |
 | `upstream.py` | Optional forwarding to api.osv.dev |
 | `service.py`, `cli.py`, `config.py`, `log.py` | Running it |
+| `tls.py` | The service's own authority and certificate (`ADVISORIES_TLS_AUTO`) |
 
-Runtime dependencies: FastAPI, uvicorn, httpx, `packaging`, `packageurl-python`
-and `prometheus-client`, with what they need. Everything is pinned in
-`uv.lock`; `pyproject.toml` lets the resolver see only releases that were at
+Runtime dependencies: FastAPI, uvicorn, httpx, `packaging`, `packageurl-python`,
+`prometheus-client` and `cryptography` (to make the service's own
+certificates without starting other programs), with what they need.
+Everything is pinned in `uv.lock`; `pyproject.toml` lets the resolver see only releases that were at
 least two weeks old when the lock was made.
 
 ## The mirror
@@ -168,7 +170,8 @@ Not covered:
   published. The downloads are protected by TLS only; the sources do not sign
   them.
 - **Plain HTTP by default.** Without TLS settings the key travels readable.
-  See [operations.md](operations.md#tls).
+  `ADVISORIES_TLS_AUTO=true` gives HTTPS without any certificate from
+  outside. See [operations.md](operations.md#tls).
 - **Failed log-ins are not slowed down or locked out.** The rate limit counts
   per valid key; requests without a valid key are answered with 401 and
   counted in a metric.

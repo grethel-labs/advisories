@@ -23,7 +23,7 @@ the prefix. The environment wins over the file.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `ADVISORIES_DATA_DIR` | `data` (`/data` in the image) | The only place the service writes: `mirror.db`, `keys.db`, `refresh.lock`, and `tmp/` for downloads and the progress of a running refresh |
+| `ADVISORIES_DATA_DIR` | `data` (`/data` in the image) | The only place the service writes: `mirror.db`, `keys.db`, `refresh.lock`, `tmp/` for downloads and the progress of a running refresh, and `tls/` with `ADVISORIES_TLS_AUTO` |
 | `ADVISORIES_HOST` | `127.0.0.1` (`0.0.0.0` in the image) | Address to listen on |
 | `ADVISORIES_PORT` | `8080` | Port to listen on |
 | `ADVISORIES_ECOSYSTEMS` | the sixteen listed in the README | OSV ecosystem names, separated by commas |
@@ -35,6 +35,8 @@ the prefix. The environment wins over the file.
 | `ADVISORIES_UPSTREAM` | `false` | Forward queries for ecosystems that are not mirrored to `ADVISORIES_UPSTREAM_URL` |
 | `ADVISORIES_UPSTREAM_URL` | `https://api.osv.dev` | OSV API used when forwarding is on |
 | `ADVISORIES_TLS_CERT_FILE`, `ADVISORIES_TLS_KEY_FILE` | – | Serve HTTPS with this certificate and key (PEM) |
+| `ADVISORIES_TLS_AUTO` | `false` | Serve HTTPS with an authority and a certificate the service makes in `tls/` of the data directory; excludes the two settings above |
+| `ADVISORIES_TLS_NAMES` | – | Addresses and host names clients use, separated by commas; they go into that certificate, together with `localhost`, `127.0.0.1` and `::1` |
 | `ADVISORIES_RATE_LIMIT_PER_MINUTE` | `600` | Requests per minute and key; `0` switches the limit off |
 | `ADVISORIES_MAX_BODY_BYTES` | `16777216` | Largest request body |
 | `ADVISORIES_MAX_BATCH_QUERIES` | `1000` | Most queries in one `/v1/querybatch` |
@@ -104,19 +106,50 @@ its value.
 ## TLS
 
 Without TLS settings the service speaks plain HTTP; the key in the
-`Authorization` header is then readable on the network path. Either keep the
-port on a trusted network or loopback, put a TLS-terminating proxy in front,
-or set `ADVISORIES_TLS_CERT_FILE` and `ADVISORIES_TLS_KEY_FILE`. The service
-reads both files at start; a renewed certificate needs a restart.
+`Authorization` header is then readable on the network path. There are three
+ways to avoid that: keep the port on loopback or put a TLS-terminating proxy
+in front; let the service make its own certificate (`ADVISORIES_TLS_AUTO`);
+or give it a certificate (`ADVISORIES_TLS_CERT_FILE`, `ADVISORIES_TLS_KEY_FILE`).
+
+### Its own certificate
+
+With `ADVISORIES_TLS_AUTO=true` the service needs nothing from outside:
+
+- At the first start it makes an authority of this installation (EC P-256, ten
+  years) and a server certificate it signs (825 days) for the names in
+  `ADVISORIES_TLS_NAMES` and `localhost`, `127.0.0.1` and `::1`. Both are
+  kept in `tls/` of the data directory; the keys have mode 0600 and never
+  leave it.
+- Clients trust the authority, not the server certificate. `advisories
+  connection` prints, as JSON, the address (`url`, from the first of
+  `ADVISORIES_TLS_NAMES` and the port), the authority (`ca_pem`), the names in
+  the certificate and the days both have left. It prints no key.
+- The server certificate is made again at start when the names changed, when
+  it has less than 60 days left or when it is not signed by the authority. A
+  running server checks once a day and takes a renewed certificate without a
+  restart. Clients notice nothing: the authority stays.
+- The authority is not renewed by itself: its clients would have to take the
+  new one. From a year before its end the admin view of `/v1/status` and the
+  log say so. To replace it, delete `tls/ca.crt` and `tls/ca.key` and restart;
+  then give every client the new `ca_pem`. The same happens when the data
+  directory is lost.
+- The admin view of `GET /v1/status` shows `tls` with `mode`, `names` and the
+  days left.
+
+### A certificate you give
 
 The certificate can come from an authority of your own: a client then trusts
 that authority only (OpsTend takes it as a PEM when a service is connected).
 The certificate file holds the server certificate, followed by intermediate
 certificates if there are any; the names a client uses (address or host
-name) must be in its subject alternative names. `tests/test_tls.py` starts the
-service this way with a test authority and checks that a client trusting it
-is served, that the host name is checked, that a client without it is
-refused and that plain HTTP gets no data.
+name) must be in its subject alternative names. The service reads both files
+at start; a renewed certificate needs a restart. `advisories connection`
+prints the address with `ca_pem: null`: the authority is yours.
+
+`tests/test_tls.py` starts the service in both ways and checks that a client
+trusting the authority (for the own certificate: the one `advisories
+connection` printed) is served, that the host name is checked, that a client
+without it is refused and that plain HTTP gets no data.
 
 ## Refresh
 
@@ -236,8 +269,9 @@ are listed in [api.md](api.md#get-metrics).
 
 ## Backup
 
-Back up the data directory. `keys.db` holds the key hashes; `mirror.db` can be
-rebuilt by a refresh at any time. Copy the files while the service is stopped;
+Back up the data directory. `keys.db` holds the key hashes; `tls/` the
+service's own authority and certificate, whose loss means that every client
+needs the new authority; `mirror.db` can be rebuilt by a refresh at any time. Copy the files while the service is stopped;
 copying them while a refresh writes was not tried.
 
 ## Measured
