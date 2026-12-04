@@ -2,7 +2,17 @@
 
 `adapter.yaml` describes advisories as an application for
 [OpsTend](https://github.com/grethel-labs/opstend): one container, one volume,
-outbound access to the three data hosts only.
+outbound access to the three data hosts only, and HTTPS only: the service makes
+its own certificate authority and certificate in the volume, and the action
+`connection` gives a client the address and that authority.
+
+**OpsTend v0.42.3 cannot run this form as its vulnerability data service.** It
+calls a service it runs at `http://<host address>:<port>`, gives it no
+setting besides the key, and trusts no authority for it. What OpsTend needs is
+listed under [What OpsTend needs](#what-opstend-needs). OpsTend v0.42.3
+carries its own copy of the adapter of release 0.2.0 (plain HTTP on port
+8080), and the image of 0.3.0 runs that copy unchanged: without
+`ADVISORIES_TLS_AUTO` it serves plain HTTP on 8080 as before.
 
 What was checked: the file is valid against `adapter.schema.json`, a copy of
 `docs/reference/adapter.schema.json` of OpsTend v0.42.3 (a test in this
@@ -26,12 +36,13 @@ What was not done: the adapter was not installed on an OpsTend system.
 | --- | --- |
 | Slot | `provides: [vulnerability-data]` |
 | Image | `ghcr.io/grethel-labs/advisories`, pinned by tag and digest; user 10001, read-only root file system |
-| Port | 8080, HTTP, `exposure: lan` |
+| Port | 8443, HTTPS only, `exposure: lan`; plain HTTP is not published |
+| TLS | `ADVISORIES_TLS_AUTO=true`: authority and certificate made at the first start, kept in the volume under `tls/`; the setting `names` (`ADVISORIES_TLS_NAMES`) puts the host's addresses into the certificate |
 | Volume | `data` at `/data`, not in backups: the mirror is downloaded again, the first key comes from the secret at every start |
 | Outbound | `storage.googleapis.com`, `www.cisa.gov`, `epss.empiricalsecurity.com` |
 | Resources | 2 CPUs, 1,024 MB memory, 8 GB disk |
-| Tests | `GET /healthz` answers 200 with `ok`; `GET /v1/status` without a key answers 401 |
-| Actions | refresh now, show the mirror's state, list keys |
+| Health and tests | a TCP connection to 8443: OpsTend's checks speak plain HTTP, which this port does not answer |
+| Actions | show the connection data (`advisories connection`), refresh now, show the mirror's state, list keys |
 | Updates | `update: minor` |
 
 Measured on one machine with the default ecosystems: the first load took
@@ -84,17 +95,19 @@ Shapes and errors are in [docs/api.md](../../docs/api.md).
   `update: minor`. Read in the code of v0.42.3, not tried: an update it
   installs names the image by the new tag (`…:0.3.0`), without digest. A new
   copy of this file in OpsTend brings the digest of the new release.
-- **Plain HTTP on the LAN.** The port is opened with `exposure: lan` so that
+- **HTTPS on the LAN.** The port is opened with `exposure: lan` so that
   OpsTend and other clients can reach it; `internal` would allow only the
-  application's own containers. The key then travels unencrypted inside the
-  network. The service of 0.3.0 and later can serve HTTPS with an authority
-  and certificate it makes itself (`ADVISORIES_TLS_AUTO`,
-  `ADVISORIES_TLS_NAMES`, `advisories connection`), but this adapter, which
-  names the 0.2.0 image, does not set it up.
+  application's own containers. The key travels inside TLS 1.2 or 1.3. A
+  client trusts the authority that the action `connection` prints, and uses
+  one of the names of the setting `names`. The server certificate is renewed
+  by the service (60 days before its end, at start and once a day); the
+  authority lasts ten years and is made again only when the volume is lost,
+  after which clients take the new one from `connection`. See
+  [docs/operations.md](../../docs/operations.md#tls).
 - **First start.** Until the first load is done, `/readyz` answers 503,
   queries answer 503 with `Retry-After`, and `/v1/report` answers with
-  coverage `none`. `/healthz` answers 200 from the start, and the two tests of
-  the adapter pass before the data is there. `GET /v1/status` shows which
+  coverage `none`. `/healthz` answers 200 from the start, and the test of
+  the adapter passes before the data is there. `GET /v1/status` shows which
   ecosystems are loaded and, in `refresh.progress`, what the running refresh
   is doing.
 - **Package names.** Debian, Ubuntu and Alpine records are filed under source
@@ -114,3 +127,66 @@ Shapes and errors are in [docs/api.md](../../docs/api.md).
   `api.osv.dev` in the outbound list.
 - **Fewer ecosystems** (setting `ecosystems`) need less disk and time; without
   Ubuntu the first download is about 0.5 GB.
+
+## The connection data
+
+`advisories connection`, the action `connection`, prints one JSON object:
+
+```json
+{
+  "url": "https://192.0.2.10:8443",
+  "ca_pem": "-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----\n",
+  "tls": "auto",
+  "names": ["192.0.2.10", "localhost", "127.0.0.1", "::1"],
+  "certificate_days_left": 824,
+  "authority_days_left": 3649
+}
+```
+
+`url` is built from the first entry of the setting `names` and the port;
+without `names` it is `https://localhost:8443`, which only clients inside the
+container can use. `ca_pem` is the authority's certificate, never a key. The
+object has the fields `url` and `ca_pem` that OpsTend reads from the action
+`connection` of the model service (`model_service.parse_connection`); the
+other fields are additional.
+
+## What OpsTend needs
+
+Read in the code of OpsTend v0.42.3; nothing of it was changed or tried
+there. For the slot `vulnerability-data`, with the provider `managed`:
+
+1. **Fill the setting `names` at install.** `POST
+   /api/vulnerability-data/managed` (`api/vulnerability_api.py`) builds an
+   `InstallRequest` with only the key secret. It needs
+   `settings={"names": <the address OpsTend calls>}`, the workload's own
+   address if it has one, else the host's, as `model_service.settings_for`
+   does for the setting `names` of the model service. Several addresses go in
+   comma-separated; the first is the one `url` names.
+2. **Take address and authority from the action `connection`.** After the
+   install and before `vulnerability_data.load`, run the adapter's action
+   `connection` (`rt.backend.backup_ops().run_command(workload, command,
+   service)`, as `model_service.connect` does) and read `url` and `ca_pem`
+   (`model_service.parse_connection` fits). Store both in the slot's
+   `Settings` (`address=url`, `ca_pem=ca_pem`), so that `has_ca` in
+   `vulndata.overview()` is true for the managed service too.
+3. **Stop building `http://` addresses for it.** `vulndata.managed_address()`
+   and the preview address in `run_service` hard-code `http://`. With an
+   adapter that has the action `connection`, the address is the `url` from
+   step 2 (or `https://` with the same host and port).
+4. **Pass the authority to every client of the managed path.**
+   `wait_until_loaded`, the check `verify:vulnerability_data.load` and `use`
+   build `advisories.Client(address, key)` without `ca_pem`; `use` passes
+   `wanted.ca_pem`, which is empty for `managed` today. All three need the
+   stored `ca_pem`. `security/advisories.Client` already verifies against
+   `ca_pem` for `https://` addresses.
+5. **When the authority changes** (the volume was lost and the service made a
+   new one), the client fails with a certificate error. Running step 2 again
+   (for example when the service is checked or after an update) takes the new
+   authority.
+6. **Contract.** OpsTend's `docs/reference/interfaces.md` for the slot names
+   plain HTTP or HTTPS with a given authority; the managed form adds: HTTPS,
+   the action `connection`, the setting `names`.
+
+The minimum OpsTend version for this adapter is the first one with steps 1
+to 4. An OpsTend without them keeps working with its own copy of the 0.2.0
+adapter, also when it updates the image to 0.3.0.
