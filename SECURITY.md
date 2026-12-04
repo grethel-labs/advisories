@@ -42,4 +42,5 @@ cosign verify ghcr.io/grethel-labs/advisories:<version>@<digest> \
 Each release has a CycloneDX SBOM of the linux/amd64 image attached. The SBOM
 (`cosign verify-attestation --type cyclonedx`) and the build provenance
 (`gh attestation verify oci://ghcr.io/grethel-labs/advisories@<digest> --repo grethel-labs/advisories`)
-are also attached to the image.
+are also attached to the image. The workflow `verify-release` runs these
+three checks and the image test for a version given by hand.

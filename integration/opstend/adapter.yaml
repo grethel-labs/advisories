@@ -12,7 +12,7 @@ provides: [vulnerability-data]
 
 services:
   - name: server
-    image: ghcr.io/grethel-labs/advisories:0.1.0
+    image: ghcr.io/grethel-labs/advisories:0.1.0@sha256:f99a3902fab29ddc4efe979b0b4d1e9c16b6af4fea72380990b8f3443ea38462
     ports:
       - {container: 8080, exposure: lan}
     volumes:

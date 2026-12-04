@@ -22,7 +22,7 @@ def steps(workflow: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def test_there_are_workflows() -> None:
-    assert {path.name for path in WORKFLOWS} == {"ci.yml", "release.yml"}
+    assert {path.name for path in WORKFLOWS} == {"ci.yml", "release.yml", "verify-release.yml"}
 
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
@@ -56,6 +56,18 @@ def test_only_the_release_job_can_write() -> None:
     assert all("permissions" not in job for job in ci["jobs"].values())
     release = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text("utf-8"))
     assert release[True] == {"push": {"tags": ["v[0-9]+.[0-9]+.[0-9]+*"]}}
+    verify = yaml.safe_load((ROOT / ".github/workflows/verify-release.yml").read_text("utf-8"))
+    assert list(verify[True]) == ["workflow_dispatch"]
+    for job in verify["jobs"].values():
+        assert set(job["permissions"].values()) == {"read"}
+
+
+def test_inputs_reach_shell_commands_only_through_the_environment() -> None:
+    # `${{ inputs.x }}` inside a `run:` text would be pasted into the script.
+    for path in WORKFLOWS:
+        workflow = yaml.safe_load(path.read_text("utf-8"))
+        for step in steps(workflow):
+            assert "${{" not in step.get("run", ""), (path.name, step.get("name"))
 
 
 def test_base_images_are_pinned_by_digest() -> None:

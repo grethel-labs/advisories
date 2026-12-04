@@ -78,4 +78,7 @@ the GitHub release with the changelog section as notes. Versions below 1.0 and
 versions with a suffix are marked as pre-releases. There is no `latest` tag.
 
 After a release, update the image reference (tag and digest) in
-`integration/opstend/adapter.yaml` and `examples/compose.yaml`.
+`integration/opstend/adapter.yaml` and `examples/compose.yaml`, then start the
+`verify-release` workflow by hand with the version. It reads the image from the
+registry, checks the signature, the SBOM attestation and the provenance
+attestation, and runs the image test on linux/amd64 and linux/arm64.
