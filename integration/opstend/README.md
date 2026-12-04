@@ -72,7 +72,7 @@ Shapes and errors are in [docs/api.md](../../docs/api.md).
 
 ## Points to know
 
-- **Tag and digest.** The image reference has the form `…:0.1.0@sha256:…`;
+- **Tag and digest.** The image reference has the form `…:0.2.0@sha256:…`;
   OpsTend runs a system service only from an image named by digest. OpsTend
   (v0.35.2 and v0.37.4) keeps only the digest of such a reference when it
   reads the adapter (`image_parts` in `workloads/registry.py`); its update

@@ -17,7 +17,7 @@ ROOT = Path(__file__).parent.parent
 OPSTEND = ROOT / "integration" / "opstend"
 DATA_HOSTS = ["storage.googleapis.com", "www.cisa.gov", "epss.empiricalsecurity.com"]
 # pinned by tag and digest: OpsTend runs a system service only from an image named by digest
-IMAGE = re.compile(r"ghcr\.io/grethel-labs/advisories:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}")
+IMAGE = re.compile(r"ghcr\.io/grethel-labs/advisories:(\d+\.\d+\.\d+)@sha256:[0-9a-f]{64}")
 
 
 def adapter() -> dict[str, Any]:
@@ -64,7 +64,9 @@ def test_adapter_settings_are_settings_of_the_service() -> None:
 def test_adapter_describes_how_the_image_runs() -> None:
     document = adapter()
     (service,) = document["services"]
-    assert IMAGE.fullmatch(service["image"]), service["image"]
+    image = IMAGE.fullmatch(service["image"])
+    assert image, service["image"]
+    assert document["version"] == image.group(1)  # the adapter is numbered like its image
     assert service["read_only"] is True
     # not in backups: the mirror can be downloaded again
     assert service["volumes"] == [{"name": "data", "path": "/data", "backup": False}]
