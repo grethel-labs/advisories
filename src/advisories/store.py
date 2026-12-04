@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from advisories.ecosystems import query_selects
-from advisories.timeutil import now_iso
+from advisories.timeutil import is_day, now_iso
 
 SCHEMA_VERSION = 1
 _GENERATION_TABLE = re.compile(r"[vg](\d+)_(\d+)\Z")
@@ -138,6 +138,46 @@ def deflate(data: bytes) -> bytes:
     return compressor.compress(data) + compressor.flush()
 
 
+def _newest_key(source: Source) -> str:
+    return f"newest:{source.id}"
+
+
+def _read_newest(db: sqlite3.Connection, source: Source) -> dict[str, str] | None:
+    """Newest publication day per OSV ecosystem of a source, as stored by a load.
+
+    None if the live generation was written without it (by version 0.1.0).
+    """
+    row = db.execute("SELECT value FROM meta WHERE key = ?", (_newest_key(source),)).fetchone()
+    if row is None or not source.loaded:
+        return None
+    try:
+        stored = json.loads(row[0])
+    except ValueError:
+        return None
+    if not isinstance(stored, dict) or stored.get("generation") != source.generation:
+        return None
+    days = stored.get("days")
+    if not isinstance(days, dict):
+        return None
+    return {name: day for name, day in days.items() if is_day(day)}
+
+
+def _write_newest(
+    db: sqlite3.Connection, source: Source, generation: int, days: dict[str, str]
+) -> None:
+    value = json.dumps({"generation": generation, "days": dict(sorted(days.items()))})
+    db.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (_newest_key(source), value))
+
+
+def merge_newest(days: dict[str, str], ecosystems: Iterable[str], day: str | None) -> None:
+    """Note that a record published on ``day`` affects these ecosystems."""
+    if day is None:
+        return
+    for ecosystem in ecosystems:
+        if day > days.get(ecosystem, ""):
+            days[ecosystem] = day
+
+
 def _connect(path: Path, *, readonly: bool) -> sqlite3.Connection:
     if readonly:
         connection = sqlite3.connect(
@@ -189,6 +229,10 @@ class View:
             "SELECT name, updated, data_date, validator, records, attempted, error FROM feeds"
         )
         return {row[0]: Feed(*row) for row in rows}
+
+    def newest(self, source: Source) -> dict[str, str] | None:
+        """Newest publication day per OSV ecosystem; None if it was not recorded."""
+        return _read_newest(self._db, source)
 
     def groups(self, source: Source, name: str, ecosystem: str) -> list[tuple[str, bytes]]:
         """The match groups of a package for every ecosystem the query covers."""
@@ -281,6 +325,8 @@ class Generation:
     records: int = 0
     groups: int = 0
     ecosystems: set[str] = field(default_factory=set)
+    # newest publication day per ecosystem, filled by the importer
+    newest: dict[str, str] = field(default_factory=dict)
 
     @property
     def record_table(self) -> str:
@@ -336,6 +382,7 @@ class Generation:
                 self.source.id,
             ),
         )
+        _write_newest(db, self.source, self.number, self.newest)
         db.execute("COMMIT")
         self.mirror.drop_stale_generations()
 
@@ -426,8 +473,28 @@ class Mirror:
 
     def remove_source(self, name: str) -> None:
         db = self.writer
+        row = db.execute("SELECT id FROM sources WHERE name = ?", (name,)).fetchone()
+        db.execute("BEGIN IMMEDIATE")
+        if row is not None:
+            db.execute("DELETE FROM meta WHERE key = ?", (f"newest:{row[0]}",))
         db.execute("DELETE FROM sources WHERE name = ?", (name,))
+        db.execute("COMMIT")
         self.drop_stale_generations()
+
+    def newest(self, name: str) -> dict[str, str] | None:
+        """Newest publication day per OSV ecosystem of a source; None if not recorded."""
+        with self.view() as view:
+            source = view.sources.get(name)
+            return None if source is None else view.newest(source)
+
+    def add_newest(self, source: Source, days: dict[str, str]) -> None:
+        """Raise the stored days of the live generation; call inside a write transaction."""
+        known = _read_newest(self.writer, source)
+        if known is None:
+            return  # written by 0.1.0: the next full load records it
+        for ecosystem, day in days.items():
+            merge_newest(known, (ecosystem,), day)
+        _write_newest(self.writer, source, source.generation, known)
 
     def source(self, name: str) -> Source:
         row = self.writer.execute(

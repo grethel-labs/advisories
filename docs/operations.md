@@ -129,6 +129,12 @@ at the next refresh; the error is in the log, in the admin view of
 Records deleted at the source disappear with the next full load, not with an
 incremental update.
 
+A data directory written by version 0.1.0 can be used as it is. That version
+did not record the newest publication day per release, so the first refresh
+after the change of version starts at once and loads every ecosystem in full
+again (the same download and time as a first load). Until an ecosystem is
+through, its answers come from the old data and `coverage[].newest` is null.
+
 By hand: `advisories refresh`, `advisories refresh --full`,
 `advisories refresh --ecosystem Debian`, or `POST /v1/refresh` with an admin
 key. Only one refresh runs at a time.

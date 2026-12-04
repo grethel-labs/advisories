@@ -327,6 +327,107 @@ def test_parse_record_limits() -> None:
     assert parsed.entries == {}
 
 
+# --- the newest publication day per ecosystem ---
+
+
+def published(vuln_id: str, day: str | None, ecosystem: str = "npm", **extra: Any) -> bytes:
+    entry = record(vuln_id, **extra)
+    entry["affected"][0]["package"]["ecosystem"] = ecosystem
+    if day is not None:
+        entry["published"] = f"{day}T12:00:00Z"
+    return json.dumps(entry).encode()
+
+
+def load_published(mirror: Mirror, tmp_path: Path, *records: bytes) -> None:
+    load(mirror, tmp_path, [json.loads(entry) for entry in records])
+
+
+def test_load_records_the_newest_publication_day(mirror: Mirror, tmp_path: Path) -> None:
+    assert mirror.newest("npm") is None  # nothing loaded yet
+    load_published(
+        mirror,
+        tmp_path,
+        published("A-1", "2025-01-01"),
+        published("A-2", "2026-03-03"),
+        published("A-3", "2026-02-02"),
+        published("A-4", "2026-11-11", withdrawn="2026-11-12T00:00:00Z"),
+        published("A-5", None),
+        published("A-6", "2026-10-10", ecosystem="PyPI"),  # not a package of this source
+    )
+    assert mirror.newest("npm") == {"npm": "2026-03-03"}
+    with mirror.view() as view:
+        assert view.newest(view.sources["npm"]) == {"npm": "2026-03-03"}
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["2999-01-01T00:00:00Z", "yesterday", "2026-13-40T00:00:00Z", "", 20260101, None, "2026-01-01"],
+)
+def test_unusable_publication_times_are_not_counted(
+    mirror: Mirror, tmp_path: Path, value: Any
+) -> None:
+    good, bad = record("A-1", published="2026-01-01T00:00:00Z"), record("A-2", published=value)
+    load(mirror, tmp_path, [good, bad])
+    assert mirror.newest("npm") == {"npm": "2026-01-01"}
+    assert ids(mirror) == ["A-1", "A-2"]  # the record itself is used
+
+
+def test_a_day_after_tomorrow_is_a_mistake(
+    mirror: Mirror, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("advisories.importer.tomorrow", lambda: "2026-06-02")
+    load_published(mirror, tmp_path, published("A-1", "2026-06-02"), published("A-2", "2026-06-03"))
+    assert mirror.newest("npm") == {"npm": "2026-06-02"}
+
+
+def test_changes_raise_the_day_and_never_lower_it(mirror: Mirror, tmp_path: Path) -> None:
+    load_published(mirror, tmp_path, published("A-1", "2026-03-03"))
+    apply_changes(mirror, "npm", {"A-2": published("A-2", "2026-01-01")})
+    assert mirror.newest("npm") == {"npm": "2026-03-03"}
+    apply_changes(
+        mirror,
+        "npm",
+        {
+            "A-3": published("A-3", "2026-04-04"),
+            "A-4": published("A-4", "2026-09-09", withdrawn="2026-09-10T00:00:00Z"),
+        },
+    )
+    assert mirror.newest("npm") == {"npm": "2026-04-04"}
+    # A removed record does not take the day back; the next full load does.
+    apply_changes(mirror, "npm", {"A-3": None})
+    assert mirror.newest("npm") == {"npm": "2026-04-04"}
+    load_published(mirror, tmp_path, published("A-1", "2026-03-03"))
+    assert mirror.newest("npm") == {"npm": "2026-03-03"}
+
+
+def test_changes_are_all_or_nothing_for_the_day_too(
+    mirror: Mirror, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    load_published(mirror, tmp_path, published("A-1", "2026-03-03"))
+
+    def failing(*arguments: Any) -> None:
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(mirror, "add_newest", failing)
+    with pytest.raises(RuntimeError):
+        apply_changes(mirror, "npm", {"A-2": published("A-2", "2026-04-04")})
+    assert ids(mirror) == ["A-1"]
+    assert mirror.newest("npm") == {"npm": "2026-03-03"}
+
+
+def test_days_of_another_generation_are_not_used(mirror: Mirror, tmp_path: Path) -> None:
+    # A file that version 0.1.0 wrote to after this version: its loads do not record the day.
+    load_published(mirror, tmp_path, published("A-1", "2026-03-03"))
+    mirror.writer.execute("UPDATE sources SET generation = generation + 1")
+    assert mirror.newest("npm") is None
+
+
+def test_removed_source_takes_its_days_along(mirror: Mirror, tmp_path: Path) -> None:
+    load_published(mirror, tmp_path, published("A-1", "2026-03-03"))
+    mirror.remove_source("npm")
+    assert mirror.writer.execute("SELECT key FROM meta").fetchall() == [("schema",)]
+
+
 # --- the mirror file ---
 
 

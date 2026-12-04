@@ -133,7 +133,7 @@ Answer, status 200 (default `Accept: application/json`):
     }
   ],
   "coverage": [
-    {"ecosystem": "Debian:12", "source": "mirror", "updated": "2026-12-03T06:00:12Z", "packages": 412}
+    {"ecosystem": "Debian:12", "source": "mirror", "updated": "2026-12-03T06:00:12Z", "newest": "2026-12-02", "packages": 412}
   ],
   "generated": "2026-12-03T10:15:00Z"
 }
@@ -170,7 +170,8 @@ Answer, status 200 (default `Accept: application/json`):
   (forwarded to api.osv.dev) or `none` (the ecosystem could not be answered:
   findings for it are unknown, not zero). `updated` is the time of the last
   successful refresh of that data (for `upstream`: the time of the answer),
-  null for `none`.
+  null for `none`. `newest` is the day the newest record for that release was
+  published, or null; see [below](#how-recent-the-records-of-a-release-are).
 - Errors: 401 without or with a wrong key, 413 body too large, 422 invalid
   body, 429 rate limit (with `Retry-After`); error body
   `{"error": {"code": "…", "message": "…"}}`.
@@ -195,6 +196,47 @@ Details the shape above leaves open:
   `upstream`, `none`).
 - An answer with more than 2,000 findings is sent with chunked transfer
   encoding, without `Content-Length`. The JSON document is the same.
+
+### How recent the records of a release are
+
+A release that no longer gets advisories is still covered: `Debian:10` has
+records, so its `source` is `mirror`, and an installation of it gets few
+findings because nothing new is written for it. `coverage[].newest` tells
+this apart from a release that is looked after and has nothing open.
+
+- `newest` is the day (`YYYY-MM-DD`, UTC) of the newest `published` time
+  among the mirrored records that affect a package of the release. These are
+  the records a question for that name is matched against: for `Debian:10`
+  the records with an affected package in exactly `Debian:10`; for
+  `Ubuntu:22.04` also those of `Ubuntu:22.04:LTS` and `Ubuntu:Pro:22.04:LTS`;
+  for a Red Hat or SUSE release named by a package URL, those of its
+  repositories or modules.
+- For a name without a release (`PyPI`, `npm`, also `Debian` alone) all
+  records of the ecosystem count.
+- Not counted: withdrawn records, records without `published`, and a
+  `published` time that lies more than a day after the load (a mistake in the
+  record).
+- `newest` is null when no counted record exists, and always for the sources
+  `upstream` and `none`. A release without any record has the source `none`.
+- `published` is used and not `modified`: records of a release are still
+  rewritten after its last advisory, so `modified` stays recent. In the data
+  of 2026-12-04 the newest `published` of `Debian:10` was 2024-07-01 and its
+  newest `modified` 2026-11-20.
+- The day is recorded when the data is loaded, not computed per request. A
+  full load sets it exactly. An incremental refresh only raises it: a record
+  that is withdrawn or removed lowers it at the next full load (weekly by
+  default).
+- The day says when the last advisory for the release was published. It does
+  not say whether the release is supported; where the line between current
+  and abandoned lies is the client's decision. Small ecosystems and releases
+  with few packages can have an old day while they are looked after.
+
+Days in the data of 2026-12-04, as an illustration: `Debian:10` 2024-07-01,
+`Debian:11` 2026-08-31, `Debian:12` 2026-12-03, `Alpine:v3.13` 2024-04-16,
+`Alpine:v3.20` 2026-11-05, `Ubuntu:23.10` 2024-06-11, `Ubuntu:24.04:LTS`
+2026-12-03. The Ubuntu releases from `Ubuntu:14.04:LTS` on all had 2026-12-03:
+records naming these releases are still published, so for Ubuntu the day
+does not single out the releases whose standard support has ended.
 
 ### Package URLs
 
@@ -241,13 +283,15 @@ with `ratings`, `description`, `recommendation` (fixed versions), `advisories`,
 `references` (aliases) and `affects` (the `bom-ref`s of the affected
 packages). KEV and EPSS are in `properties` named `advisories:kev:*` and
 `advisories:epss:*`; coverage is in `metadata.properties` named
-`advisories:coverage:<ecosystem>`.
+`advisories:coverage:<ecosystem>`, with the value
+`source=…; packages=…; updated=…; newest=…` (the last two only when they are
+not null).
 
 ## `GET /v1/status`
 
 ```json
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "ready": true,
   "generated": "2026-12-03T10:15:00Z",
   "upstream": false,

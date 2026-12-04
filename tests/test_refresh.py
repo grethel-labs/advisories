@@ -14,6 +14,7 @@ from advisories.config import Config, load_config
 from advisories.download import DownloadError, Fetcher, make_client
 from advisories.engine import PackageQuery, match_package
 from advisories.refresh import RefreshBusy, refresh_lock, run_refresh
+from advisories.service import Refresher
 from advisories.store import Mirror
 from helpers import EPSS_DATE, FakeHosts
 
@@ -69,6 +70,13 @@ class World:
         mirror = Mirror(self.config.mirror_path, readonly=True)
         try:
             return mirror.sources()[name]
+        finally:
+            mirror.close()
+
+    def newest(self, name: str = "npm") -> dict[str, str] | None:
+        mirror = Mirror(self.config.mirror_path, readonly=True)
+        try:
+            return mirror.newest(name)
         finally:
             mirror.close()
 
@@ -177,6 +185,51 @@ def test_old_full_load_is_repeated(tmp_path: Path) -> None:
     mirror.writer.execute("UPDATE sources SET full_load = '2026-01-01T00:00:00Z'")
     mirror.close()
     assert world.refresh()["npm"] == "full"
+
+
+def forget_newest(world: World) -> None:
+    """Leave the mirror the way version 0.1.0 wrote it."""
+    mirror = Mirror(world.config.mirror_path)
+    mirror.writer.execute("DELETE FROM meta WHERE key LIKE 'newest:%'")
+    assert mirror.newest("npm") is None
+    mirror.close()
+
+
+def test_data_of_the_first_version_is_loaded_again_once(world: World) -> None:
+    world.refresh()
+    forget_newest(world)
+    assert world.ids() == ["A-1", "A-2"]  # still answers
+    assert world.refresh()["npm"] == "full"
+    mirror = Mirror(world.config.mirror_path, readonly=True)
+    assert mirror.newest("npm") == {}  # the stand-in records have no publication time
+    mirror.close()
+    assert world.refresh()["npm"] == "current"
+
+
+def test_data_of_the_first_version_is_refreshed_at_once(world: World) -> None:
+    refresher = Refresher(world.config)
+    world.refresh()
+    assert refresher._due_in() > 3600
+    forget_newest(world)
+    assert refresher._due_in() == 0.0
+
+
+def test_refresh_keeps_the_day_current(world: World) -> None:
+    def dated(vuln_id: str, modified: str, day: str) -> dict[str, Any]:
+        return {**record(vuln_id, modified), "published": f"{day}T00:00:00Z"}
+
+    world.publish("npm", [dated("A-1", "2026-11-01T00:00:00Z", "2026-10-30")])
+    world.refresh()
+    assert world.newest() == {"npm": "2026-10-30"}
+    world.publish(
+        "npm",
+        [
+            dated("A-1", "2026-11-01T00:00:00Z", "2026-10-30"),
+            dated("A-2", "2026-11-09T00:00:00Z", "2026-11-08"),
+        ],
+    )
+    assert world.refresh()["npm"] == "incremental"
+    assert world.newest() == {"npm": "2026-11-08"}
 
 
 def test_broken_download_resumes(world: World) -> None:

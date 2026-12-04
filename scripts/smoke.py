@@ -141,6 +141,12 @@ def main() -> None:
     )
     check(finding["epss"]["score"] == 0.91234, "/v1/report adds the EPSS score", finding["epss"])
     check(report["coverage"][0]["source"] == "mirror", "/v1/report names the mirror as source")
+    newest = report["coverage"][0].get("newest")
+    check(
+        isinstance(newest, str) and len(newest) == 10,
+        "/v1/report says how recent the records of the ecosystem are",
+        report["coverage"][0],
+    )
     bom = {
         "bomFormat": "CycloneDX",
         "specVersion": "1.6",

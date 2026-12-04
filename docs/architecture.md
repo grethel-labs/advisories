@@ -67,6 +67,12 @@ file under `data/tmp` instead of in memory; the Ubuntu export alone lists more
 than a hundred million affected versions. This is what keeps the refresh
 process at about 500 MB.
 
+While the records are read, the load also notes for every OSV ecosystem name
+of the source (`Debian:10`, `Debian:12`, …) the newest `published` day among
+its records. The result is one small row per source, written in the same
+transaction that publishes the generation or applies an incremental update;
+`/v1/report` reads it once per coverage entry for `coverage[].newest`.
+
 KEV and EPSS are two plain tables, replaced as a whole.
 
 Withdrawn records are kept, so that `GET /v1/vulns/{id}` can return them, and

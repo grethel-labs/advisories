@@ -176,6 +176,11 @@ def refresh_source(
     if full or not source.loaded or age is None or age > config.full_reload_interval:
         _load_full(mirror, fetcher, config, name, progress)
         return "full"
+    if mirror.newest(name) is None:
+        # Loaded by version 0.1.0, which did not record the newest publication
+        # day per release. Only a full load reads every record again.
+        _load_full(mirror, fetcher, config, name, progress)
+        return "full"
     found = changed_since(fetcher, config, source, config.incremental_max_records)
     if found is None:
         _load_full(mirror, fetcher, config, name, progress)

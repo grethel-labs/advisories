@@ -96,6 +96,11 @@ Shapes and errors are in [docs/api.md](../../docs/api.md).
   `libssl3` is not found under `openssl`. Send the source package and its
   version (`${source:Package}`, `${source:Version}` of dpkg; the origin of
   apk), or a BOM that names them; see [docs/api.md](../../docs/api.md#package-urls).
+- **Releases that get no advisories any more.** An end-of-life release such
+  as `Debian:10` is covered (`source: "mirror"`) and gets few findings.
+  `coverage[].newest` is the day the newest record for the asked release was
+  published; an old day means that the short list is not a clean bill. See
+  [docs/api.md](../../docs/api.md#how-recent-the-records-of-a-release-are).
 - **Large lists.** A request with more packages than the service allows
   (20,000 by default) is refused with 413, like a body that is too large.
 - **Forwarding to api.osv.dev** is off and has no setting here: it would need

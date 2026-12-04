@@ -217,6 +217,8 @@ def to_vdr(report: Report) -> dict[str, Any]:
         value = f"source={entry['source']}; packages={entry['packages']}"
         if entry["updated"]:
             value += f"; updated={entry['updated']}"
+        if entry["newest"]:
+            value += f"; newest={entry['newest']}"
         coverage.append(_property(f"coverage:{entry['ecosystem']}", value))
     return {
         "$schema": f"http://cyclonedx.org/schema/bom-{SPEC_VERSION}.schema.json",

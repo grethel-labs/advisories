@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 
 _RFC3339 = re.compile(
     r"(\d{4})-(\d{2})-(\d{2})[Tt ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|z|[+-]\d{2}:\d{2})?\Z"
@@ -46,3 +46,30 @@ def age_seconds(text: str | None) -> float | None:
     if not text:
         return None
     return max(0.0, (now() - from_iso(text)).total_seconds())
+
+
+def day_of(text: object, *, latest: str | None = None) -> str | None:
+    """The calendar day (``YYYY-MM-DD``, UTC) of an RFC 3339 timestamp.
+
+    None if the text is no timestamp, or if its day is after ``latest``.
+    """
+    if not isinstance(text, str):
+        return None
+    try:
+        day = from_iso(text).date().isoformat()
+    except (ValueError, OverflowError, OSError):
+        return None
+    return None if latest is not None and day > latest else day
+
+
+def tomorrow() -> str:
+    return (now().date() + timedelta(days=1)).isoformat()
+
+
+def is_day(text: object) -> bool:
+    if not isinstance(text, str) or len(text) != 10:
+        return False
+    try:
+        return date.fromisoformat(text).isoformat() == text
+    except ValueError:
+        return False
