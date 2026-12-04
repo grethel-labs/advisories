@@ -3,12 +3,39 @@
 Versions follow [Semantic Versioning](https://semver.org/). Releases below 1.0
 are pre-releases: anything may change between them.
 
-## Unreleased
+## 0.3.0 - 2026-12-04
 
-Changes on `main` after 0.2.0; the service code is unchanged.
+The answers keep every field of 0.2.0 and gain one.
 
-- `integration/opstend/adapter.yaml` and `examples/compose.yaml` name the 0.2.0
-  image by tag and digest.
+- `/v1/report` has a top-level list `feeds`, between `coverage` and
+  `generated`, with `name`, `updated` and `data_date` of the KEV catalog and
+  of the EPSS scores. `updated` and `data_date` are null when the feed was
+  never loaded: `kev.listed: false` then means unknown. The CycloneDX answer
+  carries the same in the metadata properties `advisories:feed:kev` and
+  `advisories:feed:epss`.
+- At most `ADVISORIES_MAX_CONCURRENT_REPORTS` reports (default 2) are built
+  at the same time. A further request waits up to 60 seconds for a free place
+  and is then refused with 503 `busy` and `Retry-After: 30`. The metric
+  `advisories_rejected_requests_total` counts it with `reason="busy"`.
+- Records fetched by an incremental update are checked against the MD5 digest
+  the storage host states, as whole archives were; a mismatch is fetched again
+  and then counts as a failed ecosystem, which keeps its data.
+- A KEV or EPSS document with fewer than half the entries held is refused and
+  the held entries stay. `advisories refresh --full` or
+  `POST /v1/refresh {"full": true}` takes it anyway.
+- Error messages of the service's own errors say what to do, for example
+  which setting to raise. The `error.code` values are unchanged; messages on
+  the OSV endpoints that api.osv.dev also gives are unchanged.
+- Documentation: the standard behind every interface (`docs/api.md`), the
+  checks of downloads, what happens while a data host is down and where the
+  age of the data shows (`docs/operations.md`), every error code in the table.
+- Tests: HTTPS with a certificate of an own authority (`tests/test_tls.py`),
+  and the answers OpsTend's slot contract `vulnerability-data` relies on
+  (`tests/test_opstend_contract.py`).
+- CodeQL looks at the Python code and the workflows on every change.
+- `integration/opstend/adapter.yaml` and `examples/compose.yaml` of this
+  release name the 0.2.0 image by tag and digest, the newest published when
+  the release was made.
 
 ## 0.2.0 - 2026-12-04
 

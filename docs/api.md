@@ -335,7 +335,7 @@ or `loaded=false`.
 
 ```json
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "ready": true,
   "generated": "2026-12-03T10:15:00Z",
   "upstream": false,

@@ -147,6 +147,12 @@ def main() -> None:
         "/v1/report says how recent the records of the ecosystem are",
         report["coverage"][0],
     )
+    dates = {feed["name"]: feed["data_date"] for feed in report.get("feeds", [])}
+    check(
+        dates == {"kev": "2026-12-01", "epss": "2026-12-02"},
+        "/v1/report says which KEV and EPSS data it used",
+        report.get("feeds"),
+    )
     bom = {
         "bomFormat": "CycloneDX",
         "specVersion": "1.6",
