@@ -39,6 +39,7 @@ the prefix. The environment wins over the file.
 | `ADVISORIES_MAX_BODY_BYTES` | `16777216` | Largest request body |
 | `ADVISORIES_MAX_BATCH_QUERIES` | `1000` | Most queries in one `/v1/querybatch` |
 | `ADVISORIES_MAX_REPORT_PACKAGES` | `20000` | Most packages or components in one `/v1/report` |
+| `ADVISORIES_MAX_CONCURRENT_REPORTS` | `2` | Reports built at the same time; a further one waits up to 60 seconds for a free place, then gets 503 `busy` |
 | `ADVISORIES_HTTP_TIMEOUT` | `60` | Seconds for connecting to and reading from a data host |
 | `ADVISORIES_MAX_DOWNLOAD_BYTES` | `8589934592` | Largest archive that is downloaded or unpacked |
 | `ADVISORIES_LOG_LEVEL` | `info` | `debug`, `info`, `warning` or `error` |
@@ -108,6 +109,15 @@ port on a trusted network or loopback, put a TLS-terminating proxy in front,
 or set `ADVISORIES_TLS_CERT_FILE` and `ADVISORIES_TLS_KEY_FILE`. The service
 reads both files at start; a renewed certificate needs a restart.
 
+The certificate can come from an authority of your own: a client then trusts
+that authority only (OpsTend takes it as a PEM when a service is connected).
+The certificate file holds the server certificate, followed by intermediate
+certificates if there are any; the names a client uses (address or host
+name) must be in its subject alternative names. `tests/test_tls.py` starts the
+service this way with a test authority and checks that a client trusting it
+is served, that the host name is checked, that a client without it is
+refused and that plain HTTP gets no data.
+
 ## Refresh
 
 For each ecosystem a refresh does the least that brings it up to date:
@@ -123,11 +133,55 @@ For each ecosystem a refresh does the least that brings it up to date:
 KEV and EPSS are replaced as a whole when their files changed.
 
 A download that breaks off is continued from where it stopped, also by the
-next refresh. A failed ecosystem keeps its previous data and is tried again
-at the next refresh; the error is in the log, in the admin view of
-`/v1/status` and in the metric `advisories_source_last_attempt_failed`.
-Records deleted at the source disappear with the next full load, not with an
-incremental update.
+next refresh. Records deleted at the source disappear with the next full
+load, not with an incremental update.
+
+### What is checked before data is used
+
+| Download | Checks |
+| --- | --- |
+| `all.zip` of an ecosystem | TLS; at most `ADVISORIES_MAX_DOWNLOAD_BYTES`; the MD5 digest the storage host states (`x-goog-hash`) over the whole file; the zip structure, the CRC-32 of every member, limits on member size, total size and member count; every record parsed as JSON; a record without `id` or `modified` time is skipped and counted in the log line `ecosystem loaded` |
+| single records of an incremental update | TLS; at most 256 MiB; the stated MD5 digest; parsed as the records of `all.zip` are |
+| `modified_id.csv` | TLS; every line a time and an id of the allowed form, at most 1 KiB; more changes than `ADVISORIES_INCREMENTAL_MAX_RECORDS` turn into a full load |
+| KEV catalog | TLS; at most 64 MiB; JSON with a `vulnerabilities` list; only entries with a valid CVE id are kept; at least one entry |
+| EPSS scores | TLS; at most 64 MiB compressed and 512 MiB unpacked; a complete gzip stream (its CRC); the columns `cve,epss,percentile`; scores and percentiles between 0 and 1; at least one row |
+| KEV and EPSS, compared with what is held | a document with fewer than half the entries held is refused, and the held entries stay; both feeds only grow in normal use. `advisories refresh --full` or `POST /v1/refresh {"full": true}` takes such a document anyway |
+
+A digest that does not match leads to the download being tried again (four
+attempts); then the ecosystem or feed counts as failed. Neither the OSV
+exports nor CISA nor FIRST sign their files, so these checks find damage and
+cut-off or malformed files, not data that is wrong at its source.
+
+### When a data host is down
+
+Nothing that is held is given up:
+
+- A failed ecosystem or feed keeps its previous data and is tried again at the
+  next refresh (every `ADVISORIES_REFRESH_INTERVAL`). The other ecosystems and
+  feeds of the same refresh go on.
+- Answers keep coming from the data held. `/readyz` stays 200 once every
+  ecosystem has been loaded once; it does not turn to 503 because data ages.
+- A failure during the very first load leaves the ecosystem without data:
+  `/readyz` answers 503, the OSV endpoints answer 503 `not_loaded` for it and
+  `/v1/report` counts its packages with coverage `none`.
+- A refresh process that ends in the middle of a load leaves the previous
+  data; what it had written is dropped at the next run, and its download is
+  continued.
+
+How old the data is, and what failed, can be seen in these places:
+
+| Where | What |
+| --- | --- |
+| `GET /v1/status` (any key) | per ecosystem and feed `updated` (last success) and `age_seconds` |
+| `GET /v1/status` (admin key) | in addition `attempted` (last attempt) and `error` (why it failed, null after a success), and `refresh.last` |
+| `POST /v1/report` | `coverage[].updated` per ecosystem asked, `feeds[].updated` and `feeds[].data_date` for KEV and EPSS, `epss.date` per finding |
+| `GET /metrics` | `advisories_source_last_success_timestamp_seconds`, `advisories_source_last_attempt_failed`, `advisories_feed_last_success_timestamp_seconds` |
+| the log | `ecosystem refresh failed` and `feed refresh failed` at level error, with the reason |
+
+The service does not decide when data counts as too old; a client compares
+`updated` with its own limit (OpsTend reports data older than seven days). An
+alert on `time() - advisories_source_last_success_timestamp_seconds` above two
+or three refresh intervals finds a host that has been unreachable for a while.
 
 A data directory written by version 0.1.0 can be used as it is. That version
 did not record the newest publication day per release, so the first refresh
@@ -220,7 +274,10 @@ report is a fraction of this; that case was not measured separately. Memory
 and time grow with the number of findings, not with the size of the mirror.
 
 Plan for 2 CPUs, 1 GB of memory and 8 GB of disk for the default ecosystems.
-A refresh uses one core. Leaving out Ubuntu removes two thirds of the download
+A refresh uses one core. With the default of two reports built at a time, two
+of the largest answers above would need more than 1 GB; for hosts with very
+many findings per report set `ADVISORIES_MAX_CONCURRENT_REPORTS=1` or give
+the service more memory. Leaving out Ubuntu removes two thirds of the download
 and most of the load time.
 
 ## Licences of the data

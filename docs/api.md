@@ -10,6 +10,25 @@ Authorization: Bearer <key>
 The machine-readable description is [`openapi.json`](openapi.json); the running
 service serves the same document at `GET /openapi.json`.
 
+## Standards
+
+| Interface | Standard |
+| --- | --- |
+| `POST /v1/query`, `POST /v1/querybatch`, `GET /v1/vulns/{id}` | [OSV API v1](https://google.github.io/osv.dev/api/) (request and answer shapes, gRPC status codes in errors) |
+| OSV records in answers | [OSV schema](https://ossf.github.io/osv-schema/), in the version each record states (`schema_version`); records are passed on as published |
+| Package URLs in requests and BOMs | [purl specification](https://github.com/package-url/purl-spec) |
+| `POST /v1/report` with a BOM | [CycloneDX](https://cyclonedx.org/specification/overview/) JSON, from 1.2 (the first version with a JSON form) on; `specVersion` is not checked. Only `components` (nested ones included) with their `type`, `name`, `version`, `purl`, `bom-ref` and `properties` are read. Tested with a BOM of Trivy (1.7) and one in the form Syft writes (1.6) |
+| `POST /v1/report` answer with `Accept: application/vnd.cyclonedx+json` | CycloneDX 1.6 JSON with `vulnerabilities` (a vulnerability disclosure report); checked against the 1.6 schema in the tests |
+| Severity scores | CVSS [v2.0](https://www.first.org/cvss/v2/guide), [v3.0 and v3.1](https://www.first.org/cvss/v3.1/specification-document), [v4.0](https://www.first.org/cvss/v4.0/specification-document) base scores, computed from the vector |
+| KEV data | [CISA Known Exploited Vulnerabilities catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog), JSON feed (`vulnerabilities[].cveID`, `dateAdded`, `dueDate`, `knownRansomwareCampaignUse`, `dateReleased`) |
+| EPSS data | [FIRST EPSS](https://www.first.org/epss/data_stats) daily CSV (`cve,epss,percentile`, header line with `score_date`), gzip-compressed |
+| Keys | Bearer tokens in the `Authorization` header ([RFC 6750](https://www.rfc-editor.org/rfc/rfc6750)) |
+| Times | RFC 3339 in UTC with `Z`; days as `YYYY-MM-DD` |
+| `Retry-After` | seconds ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#field.retry-after)) |
+| `GET /metrics` | [Prometheus text format 0.0.4](https://prometheus.io/docs/instrumenting/exposition_formats/), or [OpenMetrics 1.0](https://github.com/prometheus/OpenMetrics/blob/main/specification/OpenMetrics.md) on request |
+| `GET /openapi.json` | [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0) |
+| HTTPS | TLS as served by uvicorn with the certificate and key given (see [operations.md](operations.md#tls)) |
+
 | Endpoint | Purpose | Scope |
 | --- | --- | --- |
 | `POST /v1/query` | OSV API v1: records that affect one package version | read |
@@ -37,15 +56,25 @@ Every error has the body
 | 401 | `unauthorized` | no key, or a key that is unknown or revoked |
 | 403 | `forbidden` | the key lacks the admin scope |
 | 404 | `not_found` | unknown path or record |
+| 405 | `method_not_allowed` | the path exists, but not with this method |
 | 409 | `refresh_running` | a refresh is running already |
 | 413 | `body_too_large` | the body exceeds `max_body_bytes` (default 16 MiB) |
 | 413 | `too_many_packages` | `/v1/report`: more packages than `max_report_packages` (default 20,000) |
 | 415 | `unsupported_encoding` | the request body is compressed |
 | 422 | `invalid_body` | `/v1/report`: the body does not have the documented form |
+| 422 | `invalid_request` | the request does not fit the endpoint in another way |
 | 429 | `rate_limited` | more than `rate_limit_per_minute` requests for this key; `Retry-After` gives the seconds to wait |
 | 501 | `not_mirrored` | OSV endpoints: the ecosystem is not mirrored and forwarding is off |
 | 502 | `upstream_failed` | forwarding is on and api.osv.dev did not answer |
-| 503 | `not_loaded` | OSV endpoints: the ecosystem is configured but has no data yet |
+| 503 | `not_loaded` | OSV endpoints: the ecosystem is configured but has no data yet; `Retry-After` |
+| 503 | `busy` | `/v1/report`: `max_concurrent_reports` reports were being built and none finished within 60 seconds; `Retry-After` |
+
+`code` is for programs, `message` for people. Where
+the client or the operator can do something about an error, the message says
+what, for example
+`more than 20000 packages in one request: send them in several requests, or raise ADVISORIES_MAX_REPORT_PACKAGES`.
+The messages on the OSV endpoints that api.osv.dev also gives (`invalid query`,
+`invalid ecosystem`, …) are its words, unchanged.
 
 On the three OSV endpoints the body carries, next to `error`, the two fields
 api.osv.dev uses, so that OSV clients can read it:
@@ -135,6 +164,10 @@ Answer, status 200 (default `Accept: application/json`):
   "coverage": [
     {"ecosystem": "Debian:12", "source": "mirror", "updated": "2026-12-03T06:00:12Z", "newest": "2026-12-02", "packages": 412}
   ],
+  "feeds": [
+    {"name": "kev", "updated": "2026-12-03T06:01:38Z", "data_date": "2026-12-01"},
+    {"name": "epss", "updated": "2026-12-03T06:01:40Z", "data_date": "2026-12-02"}
+  ],
   "generated": "2026-12-03T10:15:00Z"
 }
 ```
@@ -172,9 +205,14 @@ Answer, status 200 (default `Accept: application/json`):
   successful refresh of that data (for `upstream`: the time of the answer),
   null for `none`. `newest` is the day the newest record for that release was
   published, or null; see [below](#how-recent-the-records-of-a-release-are).
-- Errors: 401 without or with a wrong key, 413 body too large, 422 invalid
-  body, 429 rate limit (with `Retry-After`); error body
-  `{"error": {"code": "…", "message": "…"}}`.
+- `feeds`: the KEV catalog and the EPSS scores the findings were joined with,
+  always both, in this order. `updated` is the time of the last successful
+  refresh of the feed and `data_date` the day its publisher gives for it.
+  Both are null when the feed was never loaded: then `kev.listed: false` and
+  `epss: null` mean "unknown", not "not listed" and "no score".
+- Errors: 401 without or with a wrong key, 413 body too large or too many
+  packages, 422 invalid body, 429 rate limit (with `Retry-After`), 503 `busy`
+  (with `Retry-After`); error body `{"error": {"code": "…", "message": "…"}}`.
 
 Details the shape above leaves open:
 
@@ -196,6 +234,10 @@ Details the shape above leaves open:
   `upstream`, `none`).
 - An answer with more than 2,000 findings is sent with chunked transfer
   encoding, without `Content-Length`. The JSON document is the same.
+- At most `max_concurrent_reports` reports (default 2) are built at the same
+  time; the memory a report needs grows with its findings. A further request
+  waits for a free place, up to 60 seconds, and is then refused with 503
+  `busy` and `Retry-After: 30`.
 
 ### How recent the records of a release are
 
@@ -285,7 +327,9 @@ packages). KEV and EPSS are in `properties` named `advisories:kev:*` and
 `advisories:epss:*`; coverage is in `metadata.properties` named
 `advisories:coverage:<ecosystem>`, with the value
 `source=…; packages=…; updated=…; newest=…` (the last two only when they are
-not null).
+not null), and the feeds in `advisories:feed:kev` and `advisories:feed:epss`
+with the value `updated=…; data_date=…` (each part only when it is not null),
+or `loaded=false`.
 
 ## `GET /v1/status`
 
@@ -347,5 +391,5 @@ Prometheus text format, or OpenMetrics when the `Accept` header asks for it.
 | `advisories_http_requests_total` | `route`, `method`, `status` | requests |
 | `advisories_http_request_duration_seconds` | `route` | histogram |
 | `advisories_packages_total` | `endpoint`, `source` | packages looked up, by answering path |
-| `advisories_rejected_requests_total` | `reason` | `unauthorized`, `forbidden`, `rate_limited` |
+| `advisories_rejected_requests_total` | `reason` | `unauthorized`, `forbidden`, `rate_limited`, `busy` |
 | `advisories_build_info` | `version` | always 1 |

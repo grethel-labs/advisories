@@ -5,17 +5,20 @@
 outbound access to the three data hosts only.
 
 What was checked: the file is valid against `adapter.schema.json`, a copy of
-`docs/reference/adapter.schema.json` of OpsTend at v0.37.4-3-gd382f72, the
-branch that adds the slot `vulnerability-data` (a test in this repository does
-that on every change; the schema of v0.35.2 differs only by that slot).
-OpsTend's own check for adapters written by a person
-(`opstend.builder.draft.check`) reported no problems when it was run by hand
-with that branch, and the conditions of its
-`tests/test_vulnerability_data.py` for a vendored adapter hold: the slot, the
-secret setting `api_key` for `ADVISORIES_INITIAL_KEY`, the three outbound
-hosts, a volume outside the backups, an image named by digest and the
-`Source:` line. What was not done: the adapter was not installed on an OpsTend
-system.
+`docs/reference/adapter.schema.json` of OpsTend v0.42.3 (a test in this
+repository does that on every change). OpsTend's own check for adapters
+written by a person (`opstend.builder.draft.check`) reported no problems when
+it was run by hand with OpsTend v0.37.4-3-gd382f72; it was not run again with
+v0.42.3. The conditions of OpsTend's `tests/test_vulnerability_data.py` for a
+vendored adapter hold: the slot, the secret setting `api_key` for
+`ADVISORIES_INITIAL_KEY`, the three outbound hosts, a volume outside the
+backups, an image named by digest and the `Source:` line. OpsTend v0.42.3
+carries the adapter of release 0.2.0 unchanged as
+`src/opstend/catalog/advisories.yaml`.
+
+What the service answers is held to OpsTend's contract for the slot
+(`docs/reference/interfaces.md` of OpsTend) by `tests/test_opstend_contract.py`.
+What was not done: the adapter was not installed on an OpsTend system.
 
 ## What it sets up
 
@@ -74,10 +77,13 @@ Shapes and errors are in [docs/api.md](../../docs/api.md).
 
 - **Tag and digest.** The image reference has the form `…:0.2.0@sha256:…`;
   OpsTend runs a system service only from an image named by digest. OpsTend
-  (v0.35.2 and v0.37.4) keeps only the digest of such a reference when it
-  reads the adapter (`image_parts` in `workloads/registry.py`); its update
-  check then has no tag to compare and offers no newer versions, whatever
-  `update` says. A new version reaches OpsTend with a new copy of this file.
+  v0.35.2 and v0.37.4 kept only the digest of such a reference and offered no
+  updates for it. From v0.39.0 on OpsTend keeps the tag as well
+  (`image_parts` in `workloads/registry.py`), so its update check compares
+  the tag with the tags in the registry and offers newer versions within
+  `update: minor`. Read in the code of v0.42.3, not tried: an update it
+  installs names the image by the new tag (`…:0.3.0`), without digest. A new
+  copy of this file in OpsTend brings the digest of the new release.
 - **Plain HTTP on the LAN.** The port is opened with `exposure: lan` so that
   OpsTend and other clients can reach it; `internal` would allow only the
   application's own containers. The key then travels unencrypted inside the
