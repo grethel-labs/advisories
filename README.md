@@ -108,7 +108,7 @@ SUSE, openSUSE, PyPI, npm, Go, crates.io, Maven, RubyGems, NuGet, Packagist.
 
 OpsTend fills its **Vulnerability data** slot (`provides: [vulnerability-data]`) with this
 service; without it OpsTend asks osv.dev, the CISA KEV catalog and EPSS itself. The
-catalog of OpsTend 0.47.0 carries the adapter of release 1.0.0. OpsTend installs the
+catalog of OpsTend 1.0 carries the adapter of release 1.0.0. OpsTend installs the
 container, puts the address it reaches it at into the setting `names`, reads address and
 authority with the action `connection` and trusts only that authority. Its security scan
 then sends the package lists of hosts and images to `/v1/report`.
