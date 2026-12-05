@@ -6,7 +6,7 @@ outbound access to the three data hosts only, and HTTPS only: the service makes
 its own certificate authority and certificate in the volume, and the action
 `connection` gives a client the address and that authority.
 
-OpsTend 0.47.0 carries this adapter (release 1.0.0) in its catalog and runs
+OpsTend 1.0 carries this adapter (release 1.0.0) in its catalog and runs
 it as its vulnerability data service in this form: it fills the setting
 `names`, reads the address and the authority with the action `connection`
 and trusts only that authority (`vulndata.py` of OpsTend). What was tried on
