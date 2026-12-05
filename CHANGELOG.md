@@ -1,14 +1,82 @@
 # Changelog
 
 Versions follow [Semantic Versioning](https://semver.org/). Releases below 1.0
-are pre-releases: anything may change between them.
+were pre-releases. What stays the same between releases of one major version
+is in [docs/compatibility.md](docs/compatibility.md).
+
+## 1.0.0 - 2026-12-05
+
+The first stable release. The service is the one of 0.3.0; its answers,
+settings, commands and data directory are unchanged.
+
+The OpsTend adapter (`integration/opstend/adapter.yaml`, version 1.0.0) and
+`examples/compose.yaml` name the 1.0.0 image by tag and digest.
+
+- [docs/compatibility.md](docs/compatibility.md) states what releases of major
+  version 1 keep and what they can change.
+  `tests/fixtures/compatibility/1.0.json` lists the routes, fields, error
+  codes, settings, commands, the connection data and metrics of 1.0, and
+  `tests/test_compatibility.py` fails when one of them is gone. The same test
+  checks that every route except `/healthz` and `/readyz` needs a key, that
+  every error code the code can give is in the table of `docs/api.md` and that
+  every setting is in `docs/operations.md`.
+- `SECURITY.md`: fixes are made for the newest release of the newest major
+  version.
 
 ## Unreleased
 
-Changes on `main` after 0.2.0; the service code is unchanged.
+- The OpsTend adapter runs the service with HTTPS only (`ADVISORIES_TLS_AUTO`,
+  port 8444, plain HTTP not published), has the setting `names` for the
+  addresses in the certificate and the action `connection`, which prints the
+  address and the authority. It needs an OpsTend that fills `names`, reads
+  `connection` and trusts its `ca_pem` for the managed service; see
+  `integration/opstend/README.md`. The adapter names the image of 0.3.0.
 
-- `integration/opstend/adapter.yaml` and `examples/compose.yaml` name the 0.2.0
-  image by tag and digest.
+## 0.3.0 - 2026-12-04
+
+The answers keep every field of 0.2.0 and gain one.
+
+- `/v1/report` has a top-level list `feeds`, between `coverage` and
+  `generated`, with `name`, `updated` and `data_date` of the KEV catalog and
+  of the EPSS scores. `updated` and `data_date` are null when the feed was
+  never loaded: `kev.listed: false` then means unknown. The CycloneDX answer
+  carries the same in the metadata properties `advisories:feed:kev` and
+  `advisories:feed:epss`.
+- At most `ADVISORIES_MAX_CONCURRENT_REPORTS` reports (default 2) are built
+  at the same time. A further request waits up to 60 seconds for a free place
+  and is then refused with 503 `busy` and `Retry-After: 30`. The metric
+  `advisories_rejected_requests_total` counts it with `reason="busy"`.
+- Records fetched by an incremental update are checked against the MD5 digest
+  the storage host states, as whole archives were; a mismatch is fetched again
+  and then counts as a failed ecosystem, which keeps its data.
+- A KEV or EPSS document with fewer than half the entries held is refused and
+  the held entries stay. `advisories refresh --full` or
+  `POST /v1/refresh {"full": true}` takes it anyway.
+- HTTPS without certificates from elsewhere: with `ADVISORIES_TLS_AUTO=true`
+  the service makes an authority of its own and a server certificate it signs
+  for the names in `ADVISORIES_TLS_NAMES` (and `localhost`, `127.0.0.1`,
+  `::1`), keeps both in `tls/` of the data directory, renews the server
+  certificate at start and once a day while it runs, and serves only HTTPS.
+  The new command `advisories connection` prints, as JSON, the address and
+  the authority (`ca_pem`) a client needs. Any HTTPS is TLS 1.2 or newer. The
+  admin view of `/v1/status` has `tls`.
+- New runtime dependency `cryptography` (50.0.2), to make these certificates
+  without starting other programs.
+- Error messages of the service's own errors say what to do, for example
+  which setting to raise. The `error.code` values are unchanged; messages on
+  the OSV endpoints that api.osv.dev also gives are unchanged.
+- Documentation: the standard behind every interface (`docs/api.md`), the
+  checks of downloads, what happens while a data host is down and where the
+  age of the data shows (`docs/operations.md`), every error code in the table.
+- Tests: HTTPS with a certificate of an own authority and with the service's
+  own one (`tests/test_tls.py`); the image test also runs the image with
+  `ADVISORIES_TLS_AUTO` and checks it with the output of `advisories connection`,
+  and the answers OpsTend's slot contract `vulnerability-data` relies on
+  (`tests/test_opstend_contract.py`).
+- CodeQL looks at the Python code and the workflows on every change.
+- `integration/opstend/adapter.yaml` and `examples/compose.yaml` of this
+  release name the 0.2.0 image by tag and digest, the newest published when
+  the release was made.
 
 ## 0.2.0 - 2026-12-04
 

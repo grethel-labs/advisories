@@ -5,11 +5,14 @@ runs inside a second container of the image. It needs only what the image
 contains.
 
     python scripts/smoke.py --url http://advisories:8080 --key KEY
+    python scripts/smoke.py --connection connection.json --key KEY --loading
 """
 
 from __future__ import annotations
 
 import argparse
+import json
+import ssl
 import sys
 import time
 from typing import Any
@@ -90,17 +93,40 @@ def check_loading(anonymous: httpx.Client, client: httpx.Client) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--url", required=True)
+    parser.add_argument("--url", help="address of the service")
+    parser.add_argument(
+        "--connection",
+        help="JSON printed by `advisories connection`: address and authority to trust",
+    )
     parser.add_argument("--key", required=True)
     parser.add_argument("--wait", type=int, default=90, help="seconds to wait for the first load")
     parser.add_argument(
         "--loading", action="store_true", help="check a service that has no data yet, then stop"
     )
     arguments = parser.parse_args()
-    anonymous = httpx.Client(base_url=arguments.url, timeout=30)
+    url = arguments.url
+    verify: ssl.SSLContext | bool = True
+    if arguments.connection:
+        with open(arguments.connection, encoding="utf-8") as stream:
+            found = json.load(stream)
+        url = found["url"]
+        check(url.startswith("https://"), "the connection data name an https address", url)
+        check("BEGIN CERTIFICATE" in (found["ca_pem"] or ""), "they carry the authority")
+        verify = ssl.create_default_context(cadata=found["ca_pem"])
+        verify.minimum_version = ssl.TLSVersion.TLSv1_2
+        plain = url.replace("https://", "http://", 1)
+        try:
+            refused = httpx.get(plain + "/healthz", timeout=10).status_code >= 400
+        except httpx.HTTPError:
+            refused = True
+        check(refused, "plain HTTP gets no answer on the port", plain)
+    if not url:
+        parser.error("give --url or --connection")
+    anonymous = httpx.Client(base_url=url, timeout=30, verify=verify)
     client = httpx.Client(
-        base_url=arguments.url, timeout=30, headers={"Authorization": f"Bearer {arguments.key}"}
-    )
+        base_url=url, timeout=30, headers={"Authorization": f"Bearer {arguments.key}"},
+        verify=verify,
+    )  # fmt: skip
 
     if arguments.loading:
         check_loading(anonymous, client)
@@ -146,6 +172,12 @@ def main() -> None:
         isinstance(newest, str) and len(newest) == 10,
         "/v1/report says how recent the records of the ecosystem are",
         report["coverage"][0],
+    )
+    dates = {feed["name"]: feed["data_date"] for feed in report.get("feeds", [])}
+    check(
+        dates == {"kev": "2026-12-01", "epss": "2026-12-02"},
+        "/v1/report says which KEV and EPSS data it used",
+        report.get("feeds"),
     )
     bom = {
         "bomFormat": "CycloneDX",

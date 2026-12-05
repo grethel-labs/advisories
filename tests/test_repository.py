@@ -22,7 +22,9 @@ def steps(workflow: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def test_there_are_workflows() -> None:
-    assert {path.name for path in WORKFLOWS} == {"ci.yml", "release.yml", "verify-release.yml"}
+    assert {path.name for path in WORKFLOWS} == {
+        "ci.yml", "codeql.yml", "release.yml", "verify-release.yml",
+    }  # fmt: skip
 
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
@@ -51,7 +53,7 @@ def test_workflows_start_without_rights(path: Path) -> None:
             assert step["with"]["persist-credentials"] is False
 
 
-def test_only_the_release_job_can_write() -> None:
+def test_only_the_release_job_can_write_releases() -> None:
     ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text("utf-8"))
     assert all("permissions" not in job for job in ci["jobs"].values())
     release = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text("utf-8"))
@@ -60,6 +62,10 @@ def test_only_the_release_job_can_write() -> None:
     assert list(verify[True]) == ["workflow_dispatch"]
     for job in verify["jobs"].values():
         assert set(job["permissions"].values()) == {"read"}
+    # code scanning may only upload its results
+    codeql = yaml.safe_load((ROOT / ".github/workflows/codeql.yml").read_text("utf-8"))
+    for job in codeql["jobs"].values():
+        assert job["permissions"] == {"contents": "read", "security-events": "write"}
 
 
 def test_inputs_reach_shell_commands_only_through_the_environment() -> None:

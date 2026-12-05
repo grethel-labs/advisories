@@ -89,7 +89,11 @@ class Fetcher:
     def read(
         self, url: str, max_bytes: int, *, validator: str | None = None
     ) -> tuple[bytes | None, str | None]:
-        """A small document in memory. ``(None, validator)`` if it has not changed."""
+        """A small document in memory. ``(None, validator)`` if it has not changed.
+
+        When the host states an MD5 digest (the OSV storage host does for every
+        record), the document is checked against it and fetched again on a mismatch.
+        """
         problem = "no attempt made"
         for attempt in range(ATTEMPTS):
             if attempt:
@@ -111,7 +115,11 @@ class Fetcher:
                         if size > max_bytes:
                             raise DownloadError(f"{url}: larger than {max_bytes} bytes")
                         chunks.append(chunk)
-                    return b"".join(chunks), response.headers.get("etag")
+                    content = b"".join(chunks)
+                    if not _matches_stated_md5(response, content):
+                        problem = "checksum mismatch"
+                        continue
+                    return content, response.headers.get("etag")
             except httpx.HTTPError as error:
                 problem = type(error).__name__
         raise DownloadError(f"{url}: {problem}")
@@ -193,6 +201,21 @@ class Fetcher:
             part.replace(target)
             return Fetched(target, have, version)
         raise DownloadError(f"{url}: {problem}")
+
+
+def _matches_stated_md5(response: httpx.Response, content: bytes) -> bool:
+    """Whether a document read into memory has the MD5 digest the host states.
+
+    The storage host states the digest of the stored bytes. When a body arrives
+    compressed for the transfer, the decoded bytes differ from those, so only an
+    uncompressed body is compared. Hosts that state no digest pass.
+    """
+    expected = _md5_of(response)
+    encoding = response.headers.get("content-encoding", "identity").strip().lower()
+    if expected is None or encoding not in ("", "identity"):
+        return True
+    # MD5 is what the storage host publishes; it guards against damage in transit, not attack.
+    return hashlib.md5(content, usedforsecurity=False).hexdigest() == expected
 
 
 def _file_md5(path: Path) -> str:

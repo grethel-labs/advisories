@@ -27,8 +27,8 @@ live=""
 
 cleanup() {
   if [ -n "$live" ]; then rm -rf "$live"; fi
-  docker rm -f advisories-smoke-site advisories-smoke >/dev/null 2>&1 || true
-  docker volume rm advisories-smoke-data >/dev/null 2>&1 || true
+  docker rm -f advisories-smoke-site advisories-smoke advisories-smoke-tls >/dev/null 2>&1 || true
+  docker volume rm advisories-smoke-data advisories-smoke-tls >/dev/null 2>&1 || true
   docker network rm "$net" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -51,16 +51,16 @@ docker run -d --name advisories-smoke --network-alias advisories "${hardening[@]
   "$image" >/dev/null
 
 smoke() {
-  docker run --rm "${hardening[@]}" -v "$scripts":/scripts:ro --entrypoint python "$image" \
-    /scripts/smoke.py --url http://advisories:8080 --key "$key" "$@"
+  docker run --rm "${hardening[@]}" -v "$scripts":/scripts:ro -v "$live":/site:ro \
+    --entrypoint python "$image" /scripts/smoke.py --key "$key" "$@"
 }
 
 status=0
-smoke --loading || status=$?
+smoke --url http://advisories:8080 --loading || status=$?
 if [ "$status" -eq 0 ]; then
   cp -R "$site"/. "$live"/
   chmod -R a+rX "$live"
-  smoke || status=$?
+  smoke --url http://advisories:8080 || status=$?
 fi
 
 echo "--- log of the service ---"
@@ -92,3 +92,22 @@ if [ "$code" != "0" ]; then
   exit 1
 fi
 echo "ok: the service stops cleanly on SIGTERM"
+
+# The way the OpsTend adapter runs it: HTTPS only, with the authority and the
+# certificate the service makes itself, and the address the clients use.
+docker run -d --name advisories-smoke-tls --network-alias advisories-tls "${hardening[@]}" \
+  -v advisories-smoke-tls:/data \
+  -e ADVISORIES_INITIAL_KEY="$key" \
+  -e ADVISORIES_ECOSYSTEMS=npm \
+  -e ADVISORIES_REFRESH_INTERVAL=0 \
+  -e ADVISORIES_PORT=8443 \
+  -e ADVISORIES_TLS_AUTO=true \
+  -e ADVISORIES_TLS_NAMES=advisories-tls \
+  "$image" >/dev/null
+docker exec advisories-smoke-tls advisories connection > "$live/connection.json"
+chmod a+r "$live/connection.json"
+if ! smoke --connection /site/connection.json --loading; then
+  docker logs advisories-smoke-tls 2>&1 | tail -n 30
+  exit 1
+fi
+echo "ok: HTTPS with the service's own authority"

@@ -22,6 +22,7 @@ from helpers import EPSS_DATE, FIXTURES, schema, write_archive
 
 CDX = "application/vnd.cyclonedx+json"
 COVERAGE_KEYS = ["ecosystem", "source", "updated", "newest", "packages"]
+FEED_KEYS = ["name", "updated", "data_date"]
 FINDING_KEYS = [
     "package", "id", "aliases", "cve", "summary", "severity", "fixed", "kev", "epss",
     "references", "published", "modified",
@@ -59,8 +60,12 @@ def test_answer_has_the_pinned_shape(api: Api) -> None:
         {"ecosystem": "npm", "name": "@scope/widget", "version": "1.2.0"},
         {"purl": "pkg:pypi/jinja2@3.1.4"},
     )
-    assert list(answer) == ["findings", "coverage", "generated"]
+    assert list(answer) == ["findings", "coverage", "feeds", "generated"]
     assert answer["generated"].endswith("Z")
+    assert [feed["name"] for feed in answer["feeds"]] == ["kev", "epss"]
+    assert [list(feed) for feed in answer["feeds"]] == [FEED_KEYS] * 2
+    assert [feed["data_date"] for feed in answer["feeds"]] == ["2026-12-01", EPSS_DATE]
+    assert all(feed["updated"].endswith("Z") for feed in answer["feeds"])
     first = answer["findings"][0]
     assert list(first) == FINDING_KEYS
     assert first == {
@@ -236,7 +241,11 @@ def test_package_limit(make_api: ApiFactory) -> None:
     refused = report(api, {"packages": [entry] * 3})
     assert refused.status_code == 413
     assert refused.json() == {
-        "error": {"code": "too_many_packages", "message": "more than 2 packages in one request"}
+        "error": {
+            "code": "too_many_packages",
+            "message": "more than 2 packages in one request: send them in several requests, "
+            "or raise ADVISORIES_MAX_REPORT_PACKAGES",
+        }
     }
     assert report(api, {"packages": [entry] * 2}).status_code == 200
     bom = {"bomFormat": "CycloneDX", "components": [{"name": "x", "version": "1"}] * 3}
@@ -564,7 +573,7 @@ def test_large_answers_are_sent_in_pieces_with_the_same_content(
     assert pieces.headers["X-Advisories-Source"] == "mirror"
     assert pieces.headers["content-type"] == "application/json"
     expected, received = whole.json(), pieces.json()
-    assert list(received) == ["findings", "coverage", "generated"]
+    assert list(received) == ["findings", "coverage", "feeds", "generated"]
     assert len(received["findings"]) == 7
     expected.pop("generated"), received.pop("generated")
     assert received == expected
@@ -572,7 +581,31 @@ def test_large_answers_are_sent_in_pieces_with_the_same_content(
 
 def test_an_empty_report_in_pieces_is_valid() -> None:
     document = json.loads(b"".join(Report(generated="2026-12-03T00:00:00Z").chunks()))
-    assert document == {"findings": [], "coverage": [], "generated": "2026-12-03T00:00:00Z"}
+    assert document == {
+        "findings": [], "coverage": [], "feeds": [], "generated": "2026-12-03T00:00:00Z",
+    }  # fmt: skip
+
+
+def test_a_feed_that_was_never_loaded_is_reported_as_such(
+    tmp_path: Path, make_api: ApiFactory
+) -> None:
+    mirror = Mirror(tmp_path / "mirror.db")
+    mirror.ensure_sources(["npm"])
+    import_archive(mirror, "npm", write_archive(tmp_path / "npm.zip", []), work_dir=tmp_path)
+    mirror.replace_epss([("CVE-2099-0001", 0.5, 0.5)], "2026-12-02", None)
+    try:
+        api = make_api(mirror, ecosystems=("npm",))
+        body = {"packages": [{"ecosystem": "npm", "name": "x", "version": "1.0.0"}]}
+        answer = report(api, body).json()
+        bom = report(api, body, Accept="application/vnd.cyclonedx+json").json()
+    finally:
+        mirror.close()
+    # without a KEV catalog, "listed: false" means unknown; the answer says so
+    assert answer["feeds"][0] == {"name": "kev", "updated": None, "data_date": None}
+    assert answer["feeds"][1]["data_date"] == "2026-12-02"
+    properties = {p["name"]: p["value"] for p in bom["metadata"]["properties"]}
+    assert properties["advisories:feed:kev"] == "loaded=false"
+    assert properties["advisories:feed:epss"].endswith("; data_date=2026-12-02")
 
 
 def test_findings_of_one_record_share_nothing_a_client_can_see(api: Api) -> None:

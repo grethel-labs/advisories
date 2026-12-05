@@ -13,7 +13,13 @@ uv run pytest
 ```
 
 CI runs exactly these, builds the image on amd64 and arm64, and starts it with
-the test fixtures (`scripts/image_smoke.sh`). All of it has to pass.
+the test fixtures (`scripts/image_smoke.sh`). CodeQL (`security-extended`)
+looks at the Python code and the workflows. All of it has to pass, and code
+scanning has to show no open alert; an alert is fixed in the code, not
+dismissed.
+
+`tests/test_tls.py` makes its certificates with the `openssl` command, which
+has to be installed.
 
 ## Rules
 
@@ -25,6 +31,12 @@ the test fixtures (`scripts/image_smoke.sh`). All of it has to pass.
   passing, and the differential test has to be run again
   (`scripts/differential.py`, see below). Record the new result in
   `docs/differential.md` and explain new differences in `docs/differences.md`.
+- **What 1.0 offers stays.** `tests/fixtures/compatibility/1.0.json` lists
+  the routes, fields, error codes, settings, commands and metrics of 1.0, and
+  `tests/test_compatibility.py` checks the code against it. Add to the
+  service freely; do not take entries out of that file. A change that breaks
+  [docs/compatibility.md](docs/compatibility.md) needs a new major version and
+  a **Breaking** heading in `CHANGELOG.md`.
 - **The API is documented in three places** that have to agree:
   `docs/api.md`, the models in `src/advisories/schemas.py`, and
   `docs/openapi.json`. After a change run

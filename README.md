@@ -23,13 +23,17 @@ FIRST EPSS scores, and answers from that copy. Queries do not leave the host.
 - **A mirror, not a proxy.** Data is downloaded on a schedule from three hosts
   (below). Forwarding to api.osv.dev exists for ecosystems that are not
   mirrored and is off by default.
-- **Sealed.** One process, one data directory, no shell commands. The image
+- **Sealed.** One container, one data directory, no shell commands. The image
   runs as a non-root user with a read-only root file system. Every call except
-  the two health endpoints needs an API key.
+  the two health endpoints needs an API key. HTTPS is one setting: the service
+  makes its own authority and certificate, or takes yours
+  ([operations](docs/operations.md#tls)).
 
-Status: pre-release (0.x). What was measured and what was not is written down
-in [docs/differences.md](docs/differences.md), [docs/differential.md](docs/differential.md)
-and [docs/operations.md](docs/operations.md#measured).
+Status: 1.0. What stays the same between releases is in
+[docs/compatibility.md](docs/compatibility.md). What was measured and what was
+not is written down in [docs/differences.md](docs/differences.md),
+[docs/differential.md](docs/differential.md) and
+[docs/operations.md](docs/operations.md#measured).
 
 ## Quick start
 
@@ -83,7 +87,8 @@ SUSE, openSUSE, PyPI, npm, Go, crates.io, Maven, RubyGems, NuGet, Packagist.
 
 ## Documentation
 
-- [docs/api.md](docs/api.md) – endpoints, request and answer shapes, errors, package URLs
+- [docs/api.md](docs/api.md) – endpoints, standards, request and answer shapes, errors, package URLs
+- [docs/compatibility.md](docs/compatibility.md) – what stays the same between releases
 - [docs/operations.md](docs/operations.md) – configuration, keys, refresh, hosts without network, measurements
 - [docs/architecture.md](docs/architecture.md) – how the mirror and the matching work, and what the service defends against
 - [docs/differences.md](docs/differences.md) – where answers differ from api.osv.dev, and what was not tried
@@ -100,6 +105,7 @@ advisories status [--json]
 advisories key add NAME [--scope read|admin] | list | revoke NAME [--force]
 advisories bundle export FILE | import FILE [--manifest-sha256 HEX]
 advisories query ECOSYSTEM NAME [VERSION] | --purl PURL [--json]
+advisories connection                    address and certificate authority for clients, as JSON
 ```
 
 ## Licence

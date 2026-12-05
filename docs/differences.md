@@ -146,8 +146,6 @@ with.
 These work in the automated tests against stand-ins and were tried once
 against the real thing, on 2026-12-03:
 
-- Serving HTTPS with `ADVISORIES_TLS_CERT_FILE` and `ADVISORIES_TLS_KEY_FILE`
-  (a self-signed certificate; the tests do not start a TLS listener).
 - Forwarding to the live api.osv.dev for ecosystems that are not mirrored,
   through `/v1/query` and `/v1/report`.
 - Loading all sixteen default ecosystems from the real data hosts, and
@@ -160,19 +158,37 @@ Tried once on 2026-12-04, from a checkout:
   and `/v1/report` answered with `coverage[].newest` 2024-07-01 for
   `Debian:10` and 2026-12-03 for `Debian:12`.
 
+Serving HTTPS with `ADVISORIES_TLS_CERT_FILE` and `ADVISORIES_TLS_KEY_FILE`
+was tried by hand with a self-signed certificate on 2026-12-03. Since 0.3.0,
+`tests/test_tls.py` starts the service with a certificate of a test authority
+on every change (see [operations.md](operations.md#tls)).
+
 The published images of 0.1.0 and 0.2.0 were checked on 2026-12-04 by the
 `verify-release` workflow, on linux/amd64 and linux/arm64: signature, SBOM
 attestation, provenance attestation, and the image test with fixture data.
 
+Tried on 2026-12-04 and 2026-12-05 on lab machines run by OpsTend, which
+pulled the images by digest without a registry login:
+
+- Installed by OpsTend from the 0.2.0 adapter as its vulnerability data
+  service: the first load of all default ecosystems, then OpsTend's security
+  scan of five hosts and eleven images through the service, every target
+  checked.
+- Moved by OpsTend to the 0.3.0 adapter (tried on a copy of the data first):
+  the service then answered only over HTTPS on 8444 with its own authority,
+  OpsTend read the address and the authority with `advisories connection`,
+  and the same scan ran over HTTPS. Plain HTTP on 8444 and the old 8080 no
+  longer answered.
+- Without a way out (its proxy stopped): the scan still checked every target
+  from the local data; `advisories refresh` failed per ecosystem and feed,
+  kept every record, and `advisories status` named the failure with the age.
+  With the proxy back, the next refresh succeeded for all of them.
+
 ## Not tried
 
-- Running behind OpsTend: the adapter manifest is validated against OpsTend's
-  schema and draft rules, but the adapter was not installed on an OpsTend
-  system.
-- Pulling the image without a login: on 2026-12-04 the registry refused an
-  anonymous request, the package on ghcr.io was not public. The published
-  image was pulled and started only in the workflows of this repository, and
-  `examples/compose.yaml` was not started anywhere.
+- A first installation of 0.3.0 by OpsTend (the HTTPS service was reached by
+  moving an installed 0.2.0).
+- `examples/compose.yaml` was not started anywhere.
 - The published image against the real data hosts: the image test uses
   fixture data; the full load was done from a checkout.
 - More than one server process on the same data directory.
