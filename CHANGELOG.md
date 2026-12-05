@@ -25,6 +25,12 @@ The OpsTend adapter (`integration/opstend/adapter.yaml`, version 1.0.0) and
 
 ## Unreleased
 
+- The logo is redrawn to the rule set of the Grethel Labs service marks
+  (`assets/brand/`, [docs/branding.md](docs/branding.md)). The README has diagrams
+  drawn by excaliplant from `docs/diagrams/*.puml`; `scripts/render-diagrams.sh`
+  renders them and `tests/test_diagrams.py` checks that they match their sources.
+  `integration/opstend/README.md` names OpsTend 0.47.0, which carries the adapter of
+  1.0.0.
 - The OpsTend adapter runs the service with HTTPS only (`ADVISORIES_TLS_AUTO`,
   port 8444, plain HTTP not published), has the setting `names` for the
   addresses in the certificate and the action `connection`, which prints the

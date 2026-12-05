@@ -1,0 +1,15 @@
+@startuml
+cloud "storage.googleapis.com\nOSV data exports" as osv
+cloud "www.cisa.gov\nKnown Exploited Vulnerabilities" as kev
+cloud "epss.empiricalsecurity.com\nEPSS scores" as epss
+component "refresh\non a schedule, one at a time" as refresh
+database "local mirror\nSQLite, records as published" as mirror
+component "server\nevery call except health needs a key" as server
+actor "Client" as client
+osv --> refresh
+kev --> refresh
+epss --> refresh
+refresh --> mirror : checked before use
+mirror --> server : read only
+client --> server : OSV API v1, /v1/report\nHTTPS or HTTP
+@enduml
