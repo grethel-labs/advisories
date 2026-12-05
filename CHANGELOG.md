@@ -3,6 +3,15 @@
 Versions follow [Semantic Versioning](https://semver.org/). Releases below 1.0
 are pre-releases: anything may change between them.
 
+## Unreleased
+
+- The OpsTend adapter runs the service with HTTPS only (`ADVISORIES_TLS_AUTO`,
+  port 8444, plain HTTP not published), has the setting `names` for the
+  addresses in the certificate and the action `connection`, which prints the
+  address and the authority. It needs an OpsTend that fills `names`, reads
+  `connection` and trusts its `ca_pem` for the managed service; see
+  `integration/opstend/README.md`. The adapter names the image of 0.3.0.
+
 ## 0.3.0 - 2026-12-04
 
 The answers keep every field of 0.2.0 and gain one.

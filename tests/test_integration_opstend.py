@@ -48,10 +48,21 @@ def test_adapter_settings_are_settings_of_the_service() -> None:
         assert setting["service"] == "server"
         if setting["type"] == "secret":
             assert "default" not in setting
-        else:
+        elif "default" in setting:
             environment[setting["env"]] = str(setting["default"])
-    # the defaults of the adapter are a configuration the service accepts, and its own defaults
+    # the defaults of the adapter are a configuration the service accepts, and its own
+    # defaults, apart from what the service's fixed environment sets
+    (service,) = document["services"]
+    fixed = {entry["name"]: entry["value"] for entry in service["env"]}
+    assert set(fixed) <= known
     assert load_config(env=environment) == Config()
+    config = load_config(env={**environment, **fixed})
+    assert (config.tls_mode, config.port) == ("auto", 8444)
+    # the address clients use goes into the certificate
+    names = next(setting for setting in document["settings"] if setting["name"] == "names")
+    assert (names["env"], names["type"], names.get("required", False)) == (
+        "ADVISORIES_TLS_NAMES", "string", False,
+    )  # fmt: skip
     secrets = [setting for setting in document["settings"] if setting["type"] == "secret"]
     # OpsTend looks the first key up under this setting name.
     assert [(setting["name"], setting["env"]) for setting in secrets] == [
@@ -72,17 +83,24 @@ def test_adapter_describes_how_the_image_runs() -> None:
     assert document["provides"] == ["vulnerability-data"]
     text = (OPSTEND / "adapter.yaml").read_text("utf-8")
     assert "Source: https://github.com/grethel-labs/advisories" in text
-    assert service["ports"] == [{"container": 8080, "exposure": "lan"}]
+    # HTTPS only: the one published port is the TLS port; plain HTTP is not published
+    assert service["ports"] == [{"container": 8444, "exposure": "lan"}]
+    assert service["health"] == {"kind": "tcp", "port": 8444}
+    # OpsTend keeps these ports of a host for itself (SSH, its API and cluster traffic,
+    # `TAKEN_PORTS` in its workloads/plan.py) and places no application that publishes them
+    assert not {port["container"] for port in service["ports"]} & {22, 8443, 47471}
     assert document["update"] == "minor"
     assert document["architectures"] == ["amd64", "arm64"]
     dockerfile = (ROOT / "Dockerfile").read_text("utf-8")
     assert f"USER {service['user']}:" in dockerfile
     assert "ADVISORIES_DATA_DIR=/data" in dockerfile
     assert "EXPOSE 8080" in dockerfile
-    paths = {test["path"]: test["expect_status"] for test in document["tests"]}
-    assert paths == {"/healthz": [200], "/v1/status": [401]}
+    # OpsTend's tests speak plain HTTP or TCP: on an HTTPS port only TCP fits
+    assert [(test["port"], test["path"]) for test in document["tests"]] == [(8444, "tcp")]
     for action in document["actions"]:
         assert action["command"][0] == "advisories"
+    connection = next(action for action in document["actions"] if action["id"] == "connection")
+    assert connection["command"] == ["advisories", "connection"]
 
 
 def test_compose_example_runs_the_same_image_sealed() -> None:
