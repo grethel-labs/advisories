@@ -1,0 +1,10 @@
+@startuml
+actor "Client" as client
+participant "advisories" as svc
+database "local mirror" as mirror
+client -> svc : POST /v1/report\npackage list or CycloneDX BOM
+svc -> mirror : records that affect each\npackage version (osv.dev's matching)
+mirror --> svc : records, KEV entries, EPSS scores
+svc --> client : one finding per package and vulnerability:\nseverity, fixed versions, KEV, EPSS,\nand coverage: what could not be answered
+note over svc : JSON or CycloneDX.\nThe package list does not leave the host.
+@enduml

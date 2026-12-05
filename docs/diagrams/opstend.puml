@@ -1,0 +1,14 @@
+@startuml
+rectangle "OpsTend" as ops {
+  rectangle "slot **vulnerability-data**\n(Vulnerability data)" as slot
+  component "security scan\nhosts and images" as scan
+}
+rectangle "a node of the fleet" as node {
+  component "advisories\ncontainer from the adapter\nHTTPS on 8444, own authority" as app
+}
+cloud "the three data hosts" as hosts
+ops --> app : installs, updates (tried on a copy first),\nreads address and authority (action connection)
+slot --> app : filled by
+scan --> app : POST /v1/report over HTTPS,\nthe generated api_key
+app --> hosts : outbound through\nOpsTend's allowlist
+@enduml

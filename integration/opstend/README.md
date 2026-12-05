@@ -6,13 +6,17 @@ outbound access to the three data hosts only, and HTTPS only: the service makes
 its own certificate authority and certificate in the volume, and the action
 `connection` gives a client the address and that authority.
 
-**OpsTend v0.42.3 cannot run this form as its vulnerability data service.** It
-calls a service it runs at `http://<host address>:<port>`, gives it no
-setting besides the key, and trusts no authority for it. What OpsTend needs is
-listed under [What OpsTend needs](#what-opstend-needs). OpsTend v0.42.3
-carries its own copy of the adapter of release 0.2.0 (plain HTTP on port
-8080), and the images of 0.3.0 and 1.0.0 run that copy unchanged: without
-`ADVISORIES_TLS_AUTO` it serves plain HTTP on 8080 as before.
+OpsTend 0.47.0 carries this adapter (release 1.0.0) in its catalog and runs
+it as its vulnerability data service in this form: it fills the setting
+`names`, reads the address and the authority with the action `connection`
+and trusts only that authority (`vulndata.py` of OpsTend). What was tried on
+machines run by OpsTend, with the adapters of 0.2.0 and 0.3.0, is in
+[docs/differences.md](../../docs/differences.md#tried-by-hand-only). Older
+OpsTend versions, such as v0.42.3, carry their own copy of the adapter of
+release 0.2.0 (plain HTTP on port 8080); the images of 0.3.0 and 1.0.0 run
+that copy unchanged: without `ADVISORIES_TLS_AUTO` they serve plain HTTP on
+8080 as before. [What OpsTend needs](#what-opstend-needs) lists what a client
+of this form has to do.
 
 What was checked: the file is valid against `adapter.schema.json`, a copy of
 `docs/reference/adapter.schema.json` of OpsTend v0.42.3 (a test in this
@@ -28,7 +32,6 @@ carries the adapter of release 0.2.0 unchanged as
 
 What the service answers is held to OpsTend's contract for the slot
 (`docs/reference/interfaces.md` of OpsTend) by `tests/test_opstend_contract.py`.
-What was not done: the adapter was not installed on an OpsTend system.
 
 ## What it sets up
 

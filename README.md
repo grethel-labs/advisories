@@ -1,41 +1,55 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/logo-dark.svg">
-    <img src="assets/brand/logo-light.svg" alt="advisories by Grethel Labs" width="300">
+    <img src="assets/brand/logo-light.svg" alt="advisories by Grethel Labs" width="361">
   </picture>
 </p>
 
-# advisories
+<p align="center"><b>Which known vulnerabilities affect these packages?</b></p>
 
-A small service that answers one question: **which known vulnerabilities affect
-this list of packages?**
+advisories answers that one question from a local copy of the [OSV](https://osv.dev)
+data for the ecosystems you choose, of the CISA Known Exploited Vulnerabilities catalog
+(KEV) and of the FIRST EPSS scores. Queries do not leave the host. OpsTend runs it as
+its vulnerability data service.
 
-It keeps a local copy of the [OSV](https://osv.dev) data for the ecosystems you
-choose, of the CISA Known Exploited Vulnerabilities catalog (KEV) and of the
-FIRST EPSS scores, and answers from that copy. Queries do not leave the host.
+**Status: 1.0.0.** What stays the same between releases:
+[docs/compatibility.md](docs/compatibility.md). What was tried:
+
+- **Answers compared with api.osv.dev** on 17 package lists from 16 ecosystems: 19,090
+  of 19,094 packages had identical sets of records; the four that differ are withdrawn
+  records api.osv.dev still returned ([docs/differences.md](docs/differences.md)).
+- **The first load** of all sixteen default ecosystems from the real data hosts, from a
+  checkout: 4 min 42 s, 1.4 GB downloaded ([measured](docs/operations.md#measured)).
+- **On machines run by OpsTend:** installed as its vulnerability data service, moved to
+  HTTPS with its own authority, and OpsTend's security scan of five hosts and eleven
+  images through it; without a way out the scan still answered from the local data.
+- **Not tried:** a first installation of the HTTPS form by OpsTend, `examples/compose.yaml`,
+  the published image against the real data hosts, load from many clients at once, and
+  [more](docs/differences.md#not-tried).
+
+[API](docs/api.md) · [Operations](docs/operations.md) · [Architecture](docs/architecture.md) · [Differences](docs/differences.md) · [OpsTend adapter](integration/opstend/README.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+
+## What it is
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/mirror-dark.svg">
+  <img src="docs/diagrams/mirror-light.svg" alt="A refresh process downloads OSV exports, the KEV catalog and EPSS scores from three hosts on a schedule, checks them and writes a local SQLite mirror; the server reads the mirror and answers clients that send a key">
+</picture>
 
 - **Standard interfaces.** `POST /v1/query`, `POST /v1/querybatch` and
   `GET /v1/vulns/{id}` follow the [OSV API v1](https://google.github.io/osv.dev/api/);
-  records are returned as OSV publishes them. `POST /v1/report` takes a package
-  list or a CycloneDX BOM and returns one finding per package and
-  vulnerability, with severity, fixed versions, KEV and EPSS, either as JSON or
-  as CycloneDX.
-- **A mirror, not a proxy.** Data is downloaded on a schedule from three hosts
-  (below). Forwarding to api.osv.dev exists for ecosystems that are not
-  mirrored and is off by default.
-- **Sealed.** One container, one data directory, no shell commands. The image
-  runs as a non-root user with a read-only root file system. Every call except
-  the two health endpoints needs an API key. HTTPS is one setting: the service
-  makes its own authority and certificate, or takes yours
-  ([operations](docs/operations.md#tls)).
+  records are returned as OSV publishes them. `POST /v1/report` takes a package list or
+  a CycloneDX BOM and answers with one finding per package and vulnerability, as JSON or
+  CycloneDX.
+- **A mirror, not a proxy.** Data is downloaded on a schedule from three hosts.
+  Forwarding to api.osv.dev exists for ecosystems that are not mirrored and is off by
+  default.
+- **Sealed.** One container, one data directory, no shell commands, a non-root user and
+  a read-only root file system. Every call except the two health endpoints needs an API
+  key. HTTPS is one setting: the service makes its own authority and certificate, or
+  takes yours ([operations](docs/operations.md#tls)).
 
-Status: 1.0. What stays the same between releases is in
-[docs/compatibility.md](docs/compatibility.md). What was measured and what was
-not is written down in [docs/differences.md](docs/differences.md),
-[docs/differential.md](docs/differential.md) and
-[docs/operations.md](docs/operations.md#measured).
-
-## Quick start
+## Run it
 
 With the container image (if the registry asks for a login, see
 [what was not tried](docs/differences.md#not-tried)):
@@ -71,6 +85,11 @@ curl -s http://127.0.0.1:8080/v1/report \
 
 More requests are in [examples/requests.sh](examples/requests.sh).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/report-dark.svg">
+  <img src="docs/diagrams/report-light.svg" alt="A client posts a package list or a CycloneDX BOM to /v1/report; the service looks up the records that affect each package version in the local mirror, with KEV entries and EPSS scores, and answers with one finding per package and vulnerability and the coverage">
+</picture>
+
 ## What it mirrors
 
 | Data | Source | Host |
@@ -85,6 +104,22 @@ These three hosts are everything the service connects to. With
 Default ecosystems: Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux, Red Hat,
 SUSE, openSUSE, PyPI, npm, Go, crates.io, Maven, RubyGems, NuGet, Packagist.
 
+## How OpsTend uses it
+
+OpsTend fills its **Vulnerability data** slot (`provides: [vulnerability-data]`) with this
+service; without it OpsTend asks osv.dev, the CISA KEV catalog and EPSS itself. The
+catalog of OpsTend 0.47.0 carries the adapter of release 1.0.0. OpsTend installs the
+container, puts the address it reaches it at into the setting `names`, reads address and
+authority with the action `connection` and trusts only that authority. Its security scan
+then sends the package lists of hosts and images to `/v1/report`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/opstend-dark.svg">
+  <img src="docs/diagrams/opstend-light.svg" alt="OpsTend installs and updates the advisories container on a node and reads its address and authority with the action connection; the container fills the vulnerability-data slot; OpsTend's security scan posts to /v1/report over HTTPS with the generated key; the container reaches only the three data hosts">
+</picture>
+
+The adapter, the key and what a client calls: [integration/opstend](integration/opstend/README.md).
+
 ## Documentation
 
 - [docs/api.md](docs/api.md) – endpoints, standards, request and answer shapes, errors, package URLs
@@ -95,6 +130,7 @@ SUSE, openSUSE, PyPI, npm, Go, crates.io, Maven, RubyGems, NuGet, Packagist.
 - [docs/differential.md](docs/differential.md) – the last recorded comparison with api.osv.dev
 - [integration/opstend/](integration/opstend/README.md) – adapter manifest for OpsTend
 - [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md)
+- [docs/branding.md](docs/branding.md) – the logo
 
 ## Command line
 
@@ -107,6 +143,13 @@ advisories bundle export FILE | import FILE [--manifest-sha256 HEX]
 advisories query ECOSYSTEM NAME [VERSION] | --purl PURL [--json]
 advisories connection                    address and certificate authority for clients, as JSON
 ```
+
+## Diagrams
+
+PlantUML in [`docs/diagrams/`](docs/diagrams/), drawn with
+[excaliplant](https://github.com/grethel-labs/excaliplant) in the Grethel Labs light and
+dark themes. After changing a source, run `scripts/render-diagrams.sh` (Node.js 20+) and
+commit the result; `tests/test_diagrams.py` checks that the drawings match their sources.
 
 ## Licence
 
