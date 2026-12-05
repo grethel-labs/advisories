@@ -104,7 +104,7 @@ These three hosts are everything the service connects to. With
 Default ecosystems: Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux, Red Hat,
 SUSE, openSUSE, PyPI, npm, Go, crates.io, Maven, RubyGems, NuGet, Packagist.
 
-## How OpsTend uses it
+## In an OpsTend fleet
 
 OpsTend fills its **Vulnerability data** slot (`provides: [vulnerability-data]`) with this
 service; without it OpsTend asks osv.dev, the CISA KEV catalog and EPSS itself. The
@@ -144,6 +144,30 @@ advisories query ECOSYSTEM NAME [VERSION] | --purl PURL [--json]
 advisories connection                    address and certificate authority for clients, as JSON
 ```
 
+## Security
+
+- Every endpoint except `/healthz` and `/readyz` needs an API key; keys are stored as
+  SHA-256 hashes.
+- The service connects only to its configured data hosts and never fetches a URL that
+  came in a request; downloaded archives are treated as untrusted input.
+- With `ADVISORIES_TLS_AUTO=true` it serves HTTPS with an authority of its own;
+  `advisories connection` prints it for clients.
+- Images are signed, with a CycloneDX SBOM and build provenance. How to check them, and
+  what the service defends against: [SECURITY.md](SECURITY.md) and
+  [docs/architecture.md](docs/architecture.md#what-the-service-defends-against).
+
+## Tests
+
+| Check | What it proves |
+| --- | --- |
+| `ruff check`, `ruff format --check`, `mypy` | lints, formatting and types |
+| `pytest` | mirroring, version matching, reports, keys, TLS, the API, the command line and the OpsTend adapter; the diagrams match their sources |
+| The image on amd64 and arm64 | it starts, loads a fixture site and answers queries |
+| CodeQL | code scanning |
+| `verify-release` | a published release: signature, SBOM, provenance, and the image answering |
+
+The first four run in CI on every pull request.
+
 ## Diagrams
 
 PlantUML in [`docs/diagrams/`](docs/diagrams/), drawn with
@@ -151,7 +175,11 @@ PlantUML in [`docs/diagrams/`](docs/diagrams/), drawn with
 dark themes. After changing a source, run `scripts/render-diagrams.sh` (Node.js 20+) and
 commit the result; `tests/test_diagrams.py` checks that the drawings match their sources.
 
-## Licence
+## Related
+
+[inference](https://github.com/grethel-labs/inference) · [OpsTend](https://github.com/grethel-labs/opstend). OpsTend installs this service through the adapter in [integration/opstend](integration/opstend).
+
+## License
 
 Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The mirrored data
 keeps the licences of its sources; see
