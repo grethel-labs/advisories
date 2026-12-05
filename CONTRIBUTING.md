@@ -31,6 +31,12 @@ has to be installed.
   passing, and the differential test has to be run again
   (`scripts/differential.py`, see below). Record the new result in
   `docs/differential.md` and explain new differences in `docs/differences.md`.
+- **What 1.0 offers stays.** `tests/fixtures/compatibility/1.0.json` lists
+  the routes, fields, error codes, settings, commands and metrics of 1.0, and
+  `tests/test_compatibility.py` checks the code against it. Add to the
+  service freely; do not take entries out of that file. A change that breaks
+  [docs/compatibility.md](docs/compatibility.md) needs a new major version and
+  a **Breaking** heading in `CHANGELOG.md`.
 - **The API is documented in three places** that have to agree:
   `docs/api.md`, the models in `src/advisories/schemas.py`, and
   `docs/openapi.json`. After a change run

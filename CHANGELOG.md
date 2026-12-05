@@ -1,7 +1,24 @@
 # Changelog
 
 Versions follow [Semantic Versioning](https://semver.org/). Releases below 1.0
-are pre-releases: anything may change between them.
+were pre-releases. What stays the same between releases of one major version
+is in [docs/compatibility.md](docs/compatibility.md).
+
+## 1.0.0 - 2026-12-05
+
+The first stable release. The service is the one of 0.3.0; its answers,
+settings, commands and data directory are unchanged.
+
+- [docs/compatibility.md](docs/compatibility.md) states what releases of major
+  version 1 keep and what they can change.
+  `tests/fixtures/compatibility/1.0.json` lists the routes, fields, error
+  codes, settings, commands, the connection data and metrics of 1.0, and
+  `tests/test_compatibility.py` fails when one of them is gone. The same test
+  checks that every route except `/healthz` and `/readyz` needs a key, that
+  every error code the code can give is in the table of `docs/api.md` and that
+  every setting is in `docs/operations.md`.
+- `SECURITY.md`: fixes are made for the newest release of the newest major
+  version.
 
 ## Unreleased
 

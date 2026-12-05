@@ -10,8 +10,10 @@ arranges a private channel.
 Say which version or image digest you used, what you did and what happened.
 A request that shows the problem helps most.
 
-Supported is the latest release only. The project is in pre-release (0.x) and
-older releases are not patched.
+Supported is the newest release of the newest major version. Fixes are
+released as a new patch or minor release of it; older releases are not
+patched. Whether a release keeps the interfaces of the one before is said in
+[docs/compatibility.md](docs/compatibility.md).
 
 ## What to expect from the service
 
