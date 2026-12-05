@@ -4,7 +4,7 @@ Versions follow [Semantic Versioning](https://semver.org/). Releases below 1.0
 were pre-releases. What stays the same between releases of one major version
 is in [docs/compatibility.md](docs/compatibility.md).
 
-## 1.0.0 - 2026-12-04
+## 1.0.0 - 2026-12-05
 
 The first stable release. The service is the one of 0.3.0; its answers,
 settings, commands and data directory are unchanged.

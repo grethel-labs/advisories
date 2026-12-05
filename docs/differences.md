@@ -167,17 +167,28 @@ The published images of 0.1.0 and 0.2.0 were checked on 2026-12-04 by the
 `verify-release` workflow, on linux/amd64 and linux/arm64: signature, SBOM
 attestation, provenance attestation, and the image test with fixture data.
 
+Tried on 2026-12-04 and 2026-12-05 on lab machines run by OpsTend, which
+pulled the images by digest without a registry login:
+
+- Installed by OpsTend from the 0.2.0 adapter as its vulnerability data
+  service: the first load of all default ecosystems, then OpsTend's security
+  scan of five hosts and eleven images through the service, every target
+  checked.
+- Moved by OpsTend to the 0.3.0 adapter (tried on a copy of the data first):
+  the service then answered only over HTTPS on 8444 with its own authority,
+  OpsTend read the address and the authority with `advisories connection`,
+  and the same scan ran over HTTPS. Plain HTTP on 8444 and the old 8080 no
+  longer answered.
+- Without a way out (its proxy stopped): the scan still checked every target
+  from the local data; `advisories refresh` failed per ecosystem and feed,
+  kept every record, and `advisories status` named the failure with the age.
+  With the proxy back, the next refresh succeeded for all of them.
+
 ## Not tried
 
-- Running behind OpsTend: the adapter manifest is validated against OpsTend's
-  schema and draft rules, but the adapter was not installed on an OpsTend
-  system.
-- Pulling the image without a login. In the morning of 2026-12-04 the
-  registry refused an anonymous request; later that day it answered an
-  anonymous request for the tag list and for the manifest of 0.2.0. The image
-  layers were not pulled without a login. The published image was pulled and
-  started only in the workflows of this repository, and
-  `examples/compose.yaml` was not started anywhere.
+- A first installation of 0.3.0 by OpsTend (the HTTPS service was reached by
+  moving an installed 0.2.0).
+- `examples/compose.yaml` was not started anywhere.
 - The published image against the real data hosts: the image test uses
   fixture data; the full load was done from a checkout.
 - More than one server process on the same data directory.
