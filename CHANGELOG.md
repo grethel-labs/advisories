@@ -9,6 +9,9 @@ is in [docs/compatibility.md](docs/compatibility.md).
 The first stable release. The service is the one of 0.3.0; its answers,
 settings, commands and data directory are unchanged.
 
+The OpsTend adapter (`integration/opstend/adapter.yaml`, version 1.0.0) and
+`examples/compose.yaml` name the 1.0.0 image by tag and digest.
+
 - [docs/compatibility.md](docs/compatibility.md) states what releases of major
   version 1 keep and what they can change.
   `tests/fixtures/compatibility/1.0.json` lists the routes, fields, error

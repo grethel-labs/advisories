@@ -11,7 +11,7 @@ calls a service it runs at `http://<host address>:<port>`, gives it no
 setting besides the key, and trusts no authority for it. What OpsTend needs is
 listed under [What OpsTend needs](#what-opstend-needs). OpsTend v0.42.3
 carries its own copy of the adapter of release 0.2.0 (plain HTTP on port
-8080), and the image of 0.3.0 runs that copy unchanged: without
+8080), and the images of 0.3.0 and 1.0.0 run that copy unchanged: without
 `ADVISORIES_TLS_AUTO` it serves plain HTTP on 8080 as before.
 
 What was checked: the file is valid against `adapter.schema.json`, a copy of
@@ -86,7 +86,7 @@ Shapes and errors are in [docs/api.md](../../docs/api.md).
 
 ## Points to know
 
-- **Tag and digest.** The image reference has the form `…:0.3.0@sha256:…`;
+- **Tag and digest.** The image reference has the form `…:1.0.0@sha256:…`;
   OpsTend runs a system service only from an image named by digest. OpsTend
   v0.35.2 and v0.37.4 kept only the digest of such a reference and offered no
   updates for it. From v0.39.0 on OpsTend keeps the tag as well
@@ -189,4 +189,4 @@ there. For the slot `vulnerability-data`, with the provider `managed`:
 
 The minimum OpsTend version for this adapter is the first one with steps 1
 to 4. An OpsTend without them keeps working with its own copy of the 0.2.0
-adapter, also when it updates the image to 0.3.0.
+adapter, also when it updates the image to 0.3.0 or 1.0.0.
