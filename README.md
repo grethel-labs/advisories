@@ -98,8 +98,13 @@ More requests are in [examples/requests.sh](examples/requests.sh).
 | Known Exploited Vulnerabilities | CISA | `www.cisa.gov` |
 | EPSS scores | FIRST | `epss.empiricalsecurity.com` |
 
-These three hosts are everything the service connects to. With
-`ADVISORIES_UPSTREAM=true` it also connects to `api.osv.dev`.
+These three hosts are what the mirror comes from. For questions about a source
+repository (OSV's records of a git repository at a tag, and the security
+advisories GitHub publishes for a repository; on by default,
+`ADVISORIES_REPOSITORIES`) it asks `api.osv.dev` and `api.github.com` and
+keeps each answer for six hours. Those five hosts are everything it connects
+to. With `ADVISORIES_UPSTREAM=true` it also forwards queries for ecosystems
+that are not mirrored to `api.osv.dev`.
 
 Default ecosystems: Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux, Red Hat,
 SUSE, openSUSE, PyPI, npm, Go, crates.io, Maven, RubyGems, NuGet, Packagist.

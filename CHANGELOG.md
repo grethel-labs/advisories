@@ -33,6 +33,16 @@ The OpsTend adapter (`integration/opstend/adapter.yaml`, version 1.0.0) and
   `client-key-revoke`. Without the new options the commands behave as before.
   The actions need an image later than 1.0.0. See
   `integration/opstend/README.md`.
+- Questions about source repositories, on by default (`ADVISORIES_REPOSITORIES`):
+  `POST /v1/query` with the ecosystem `GIT` gives api.osv.dev's records of a git
+  repository at a tag, and `GET /v1/repositories/github/{owner}/{name}/advisories`
+  the security advisories GitHub publishes for a repository. Neither is mirrored:
+  the service asks api.osv.dev and api.github.com, keeps each answer for
+  `ADVISORIES_REPOSITORY_CACHE` (six hours) and gives a kept answer when the source
+  cannot be reached. `GET /v1/status` has `repositories`. Two outbound hosts are
+  new, `api.osv.dev` and `api.github.com`; the OpsTend adapter allows them. New
+  error codes: `invalid_repository` (400), `upstream_limited` (503). Settings,
+  routes and answers of 1.0 are unchanged.
 - The logo is redrawn to the rule set of the Grethel Labs service marks
   (`assets/brand/`, [docs/branding.md](docs/branding.md)). The README has diagrams
   drawn by excaliplant from `docs/diagrams/*.puml`; `scripts/render-diagrams.sh`

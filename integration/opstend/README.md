@@ -42,7 +42,7 @@ What the service answers is held to OpsTend's contract for the slot
 | Port | 8444, HTTPS only, `exposure: lan`; plain HTTP is not published. Not 8443: OpsTend listens there on its own hosts and places no application that publishes it |
 | TLS | `ADVISORIES_TLS_AUTO=true`: authority and certificate made at the first start, kept in the volume under `tls/`; the setting `names` (`ADVISORIES_TLS_NAMES`) puts the host's addresses into the certificate |
 | Volume | `data` at `/data`, not in backups: the mirror is downloaded again, the first key comes from the secret at every start |
-| Outbound | `storage.googleapis.com`, `www.cisa.gov`, `epss.empiricalsecurity.com` |
+| Outbound | `storage.googleapis.com`, `www.cisa.gov`, `epss.empiricalsecurity.com`; for questions about source repositories `api.osv.dev` and `api.github.com` |
 | Resources | 2 CPUs, 1,024 MB memory, 8 GB disk |
 | Health and tests | a TCP connection to 8444: OpsTend's checks speak plain HTTP, which this port does not answer |
 | Actions | show the connection data (`advisories connection`), refresh now, show the mirror's state, list keys, make and switch off a client's read key (`client-key-add`, `client-key-revoke`) |

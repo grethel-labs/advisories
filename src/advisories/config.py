@@ -47,6 +47,12 @@ class Config:
     # Forward queries for ecosystems that are not mirrored to the OSV API.
     upstream: bool = False
     upstream_url: str = "https://api.osv.dev"
+    # Answer questions about source repositories: OSV's records of a git repository at
+    # a tag (ecosystem GIT) from upstream_url, and the security advisories GitHub
+    # publishes for a repository, each kept for repository_cache seconds.
+    repositories: bool = True
+    github_api_url: str = "https://api.github.com"
+    repository_cache: int = 6 * 3600
     tls_cert_file: Path | None = None
     tls_key_file: Path | None = None
     # Serve HTTPS with an authority and a certificate the service makes in data_dir/tls.
@@ -94,8 +100,10 @@ class Config:
     def data_hosts(self) -> list[str]:
         """Every host this configuration makes the service connect to."""
         urls = [self.osv_base_url, self.kev_url, self.epss_url]
-        if self.upstream:
+        if self.upstream or self.repositories:
             urls.append(self.upstream_url)
+        if self.repositories:
+            urls.append(self.github_api_url)
         hosts: list[str] = []
         for url in urls:
             host = urlsplit(url).hostname
@@ -134,7 +142,7 @@ def _parse_list(value: Any) -> tuple[str, ...]:
 
 def _convert(name: str, kind: str, value: Any) -> Any:
     try:
-        if name in ("refresh_interval", "full_reload_interval"):
+        if name in ("refresh_interval", "full_reload_interval", "repository_cache"):
             return parse_duration(value)
         if kind == "bool":
             return _parse_bool(value)
@@ -164,7 +172,7 @@ def _check(config: Config) -> None:
                 f"ecosystems: {ecosystem!r} cannot be mirrored, its version ordering is not "
                 f"implemented (possible: {', '.join(sorted(SUPPORTED_ECOSYSTEMS))})"
             )
-    for name in ("osv_base_url", "kev_url", "epss_url", "upstream_url"):
+    for name in ("osv_base_url", "kev_url", "epss_url", "upstream_url", "github_api_url"):
         parts = urlsplit(getattr(config, name))
         if parts.scheme not in ("https", "http") or not parts.hostname:
             raise ConfigError(f"{name}: not an http(s) URL")

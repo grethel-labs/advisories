@@ -43,6 +43,7 @@ from advisories.report import (
     items_from_list,
     lister,
 )
+from advisories.repositories import GIT, Repositories, RepositoryError
 from advisories.store import Mirror, Source, View
 from advisories.timeutil import age_seconds, now_iso
 from advisories.upstream import Upstream, UpstreamError
@@ -242,12 +243,13 @@ class Service:
 
     def __init__(
         self, config: Config, mirror: Mirror, keys: KeyStore, upstream: Upstream | None,
-        refresher: RefreshControl,
+        refresher: RefreshControl, *, repositories: Repositories | None = None,
     ) -> None:  # fmt: skip
         self.config = config
         self.mirror = mirror
         self.keys = keys
         self.upstream = upstream
+        self.repositories = repositories
         self.refresher = refresher
         self.limiter = RateLimiter(config.rate_limit_per_minute)
         self.metrics = Metrics(mirror, refresher.running)
@@ -264,6 +266,12 @@ class Service:
     def query(self, body: Any) -> Response:
         with self.mirror.view() as view:
             query = _parse_query(body, view)
+            if (
+                query.package is not None
+                and query.package.ecosystem == GIT
+                and self.repositories is not None
+            ):
+                return self._repository_query(query.raw)
             if query.package is None:
                 if self.upstream is None:
                     raise _commit_query()
@@ -306,6 +314,32 @@ class Service:
         status, answer = self._forward("/v1/query", body)
         self.metrics.packages.labels("query", "upstream").inc()
         return JSONResponse(answer, status_code=status, headers={SOURCE_HEADER: "upstream"})
+
+    def _repository_query(self, body: dict[str, Any]) -> Response:
+        """A git repository at a tag: OSV's answer, kept for a while (see repositories)."""
+        assert self.repositories is not None
+        try:
+            status, answer, source = self.repositories.git_query(body)
+        except RepositoryError as error:
+            raise ApiError(error.status, error.code, str(error), grpc=_UNAVAILABLE) from error
+        self.metrics.packages.labels("query", "upstream").inc()
+        return JSONResponse(answer, status_code=status, headers={SOURCE_HEADER: _said(source)})
+
+    def repository_advisories(self, owner: str, name: str) -> Response:
+        if self.repositories is None:
+            raise ApiError(
+                501, "not_mirrored",
+                "questions about repositories are switched off: set ADVISORIES_REPOSITORIES=true",
+            )  # fmt: skip
+        try:
+            found, source = self.repositories.github_advisories(owner, name)
+        except RepositoryError as error:
+            headers = {"Retry-After": str(error.retry_after)} if error.retry_after else None
+            raise ApiError(error.status, error.code, str(error), headers=headers) from error
+        return JSONResponse(
+            {"repository": f"{owner}/{name}", "advisories": found},
+            headers={SOURCE_HEADER: _said(source)},
+        )
 
     def _batch_entry(self, view: View, raw: Any) -> tuple[_Query, Source | None]:
         """A query of a batch and the source that answers it (None: forward it)."""
@@ -497,6 +531,7 @@ class Service:
             "ready": self.ready(),
             "generated": now_iso(),
             "upstream": self.upstream is not None,
+            "repositories": self.repositories is not None,
             "refresh": refresh,
             "ecosystems": ecosystems,
             "feeds": feed_entries,
@@ -583,11 +618,18 @@ _OSV_ERRORS: dict[int | str, dict[str, Any]] = {
 }
 
 
+def _said(source: str) -> str:
+    """What the source header says: a kept answer came from upstream too."""
+    return "upstream" if source in ("upstream", "cache") else source
+
+
 def create_app(
     config: Config, mirror: Mirror, keys: KeyStore, *, upstream: Upstream | None = None,
-    refresher: RefreshControl | None = None,
+    refresher: RefreshControl | None = None, repositories: Repositories | None = None,
 ) -> FastAPI:  # fmt: skip
-    service = Service(config, mirror, keys, upstream, refresher or _NoRefresh())
+    service = Service(
+        config, mirror, keys, upstream, refresher or _NoRefresh(), repositories=repositories
+    )
     app = FastAPI(
         title="advisories",
         version=__version__,
@@ -713,6 +755,23 @@ def create_app(
     def vuln(vuln_id: str, key: Key = Depends(authenticate)) -> Response:
         """One OSV record, unmodified (OSV API v1)."""
         return service.vuln(vuln_id)
+
+    @app.get(
+        "/v1/repositories/github/{owner}/{name}/advisories", tags=["repositories"],
+        response_model=schemas.RepositoryAdvisories,
+        responses={
+            **_ERRORS,
+            400: {"model": schemas.Error, "description": "Not a GitHub owner and name."},
+            501: {"model": schemas.Error, "description": "Switched off."},
+            502: {"model": schemas.Error, "description": "GitHub did not answer."},
+            503: {"model": schemas.Error, "description": "GitHub's limit; see `Retry-After`."},
+        },
+    )  # fmt: skip
+    def repository_advisories(owner: str, name: str, key: Key = Depends(authenticate)) -> Response:
+        """The security advisories GitHub publishes for a repository, as GitHub writes
+        them. Kept for `repository_cache` seconds; a repository GitHub does not know has
+        none."""
+        return service.repository_advisories(owner, name)
 
     @app.post(
         "/v1/report", tags=["report"], response_model=schemas.ReportAnswer,

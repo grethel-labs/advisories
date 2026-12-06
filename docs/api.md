@@ -36,6 +36,7 @@ between releases of one major version is in [compatibility.md](compatibility.md)
 | `POST /v1/querybatch` | OSV API v1: ids and modification times for many queries | read |
 | `GET /v1/vulns/{id}` | OSV API v1: one record | read |
 | `POST /v1/report` | Findings for a package list or a CycloneDX BOM, with KEV and EPSS | read |
+| `GET /v1/repositories/github/{owner}/{name}/advisories` | The security advisories GitHub publishes for a repository ([repositories](#repositories)) | read |
 | `GET /v1/status` | Age and size of the mirrored data | read (more detail with admin) |
 | `POST /v1/refresh` | Start a refresh now | admin |
 | `GET /metrics` | Prometheus / OpenMetrics text | read |
@@ -54,6 +55,7 @@ Every error has the body
 | Status | `error.code` | Meaning |
 | --- | --- | --- |
 | 400 | `invalid_query`, `invalid_body` | OSV endpoints: the query is not valid |
+| 400 | `invalid_repository` | `/v1/repositories/…`: not a GitHub owner and repository name |
 | 401 | `unauthorized` | no key, or a key that is unknown or revoked |
 | 403 | `forbidden` | the key lacks the admin scope |
 | 404 | `not_found` | unknown path or record |
@@ -66,7 +68,8 @@ Every error has the body
 | 422 | `invalid_request` | the request does not fit the endpoint in another way |
 | 429 | `rate_limited` | more than `rate_limit_per_minute` requests for this key; `Retry-After` gives the seconds to wait |
 | 501 | `not_mirrored` | OSV endpoints: the ecosystem is not mirrored and forwarding is off |
-| 502 | `upstream_failed` | forwarding is on and api.osv.dev did not answer |
+| 502 | `upstream_failed` | forwarding is on and api.osv.dev did not answer; or, for a question about a repository, api.osv.dev or api.github.com did not answer and no earlier answer is kept |
+| 503 | `upstream_limited` | `/v1/repositories/…`: GitHub's limit of requests for the service's address is used up and no earlier answer is kept; `Retry-After` |
 | 503 | `not_loaded` | OSV endpoints: the ecosystem is configured but has no data yet; `Retry-After` |
 | 503 | `busy` | `/v1/report`: `max_concurrent_reports` reports were being built and none finished within 60 seconds; `Retry-After` |
 
@@ -124,6 +127,41 @@ What differs from api.osv.dev is listed in [differences.md](differences.md).
 In short: only the configured ecosystems are answered; a query needs an
 ecosystem; queries by `commit` are answered only by forwarding; a purl of a
 type without an OSV ecosystem is an error, not an empty answer.
+
+## Repositories
+
+With `ADVISORIES_REPOSITORIES=true` (the default) the service answers two
+questions about a source repository. Neither is mirrored: it asks the source,
+keeps the answer for `ADVISORIES_REPOSITORY_CACHE` (six hours), and gives a kept
+answer when the source cannot be reached or GitHub's limit is used up. The
+header `X-Advisories-Source` says `upstream` for both.
+
+**OSV's records of a git repository at a tag.** `POST /v1/query` with the
+ecosystem `GIT`, as api.osv.dev takes it:
+
+```
+POST /v1/query
+{"package": {"ecosystem": "GIT", "name": "https://github.com/louislam/uptime-kuma"}, "version": "1.23.0"}
+```
+
+The answer is api.osv.dev's, unchanged. Only `/v1/query` answers such
+questions; in `/v1/querybatch` the ecosystem `GIT` is `not_mirrored` unless
+forwarding is on.
+
+**GitHub's advisories of a repository.**
+
+```
+GET /v1/repositories/github/louislam/uptime-kuma/advisories
+{"repository": "louislam/uptime-kuma", "advisories": [<advisory>, ...]}
+```
+
+Each advisory is one of GitHub's published repository security advisories as
+GitHub's REST API writes it (`GET /repos/{owner}/{repo}/security-advisories`
+with `state=published`), at most 100. A repository GitHub does not know has
+none. The owner and the name are checked against GitHub's rules for names
+before anything is asked.
+
+`GET /v1/status` says whether these questions are answered (`repositories`).
 
 ## `POST /v1/report`
 
@@ -340,6 +378,7 @@ or `loaded=false`.
   "ready": true,
   "generated": "2026-12-03T10:15:00Z",
   "upstream": false,
+  "repositories": true,
   "refresh": {"running": false, "interval_seconds": 21600, "progress": null},
   "ecosystems": [
     {"name": "Debian", "loaded": true, "updated": "2026-12-03T06:00:12Z", "age_seconds": 15288, "records": 78821}

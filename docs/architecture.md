@@ -36,6 +36,7 @@ The code is in `src/advisories/`:
 | `purl.py`, `cyclonedx.py`, `report.py`, `severity.py`, `cvss.py`, `summary.py` | `/v1/report` |
 | `api.py`, `schemas.py`, `limits.py`, `metrics.py`, `keys.py` | The HTTP interface |
 | `upstream.py` | Optional forwarding to api.osv.dev |
+| `repositories.py` | Questions about source repositories: OSV's records of a git repository at a tag, and GitHub's repository advisories, asked of api.osv.dev and api.github.com and kept for a while |
 | `service.py`, `cli.py`, `config.py`, `log.py` | Running it |
 | `tls.py` | The service's own authority and certificate (`ADVISORIES_TLS_AUTO`) |
 

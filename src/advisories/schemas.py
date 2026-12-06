@@ -179,3 +179,11 @@ class RefreshRequest(BaseModel):
 
 class RefreshAnswer(BaseModel):
     started: bool
+
+
+class RepositoryAdvisories(BaseModel):
+    repository: str = Field(description="`owner/name`, as asked.")
+    advisories: list[dict[str, Any]] = Field(
+        description="GitHub's published repository security advisories, as GitHub writes "
+        "them (its REST API, `GET /repos/{owner}/{repo}/security-advisories`); at most 100."
+    )

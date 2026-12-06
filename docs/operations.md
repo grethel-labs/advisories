@@ -33,7 +33,10 @@ the prefix. The environment wins over the file.
 | `ADVISORIES_INITIAL_KEY_FILE` | – | File with a key to install at start as the admin key `initial` |
 | `ADVISORIES_INITIAL_KEY` | – | The same as a value. Use one of the two |
 | `ADVISORIES_UPSTREAM` | `false` | Forward queries for ecosystems that are not mirrored to `ADVISORIES_UPSTREAM_URL` |
-| `ADVISORIES_UPSTREAM_URL` | `https://api.osv.dev` | OSV API used when forwarding is on |
+| `ADVISORIES_UPSTREAM_URL` | `https://api.osv.dev` | OSV API used when forwarding is on, and for questions about git repositories |
+| `ADVISORIES_REPOSITORIES` | `true` | Answer questions about source repositories: OSV's records of a git repository at a tag (`POST /v1/query` with the ecosystem `GIT`) and the security advisories GitHub publishes for a repository ([api](api.md#repositories)) |
+| `ADVISORIES_GITHUB_API_URL` | `https://api.github.com` | GitHub's REST API, for those advisories |
+| `ADVISORIES_REPOSITORY_CACHE` | `6h` | How long an answer about a repository is kept before the source is asked again; when the source cannot be reached, a kept answer is given |
 | `ADVISORIES_TLS_CERT_FILE`, `ADVISORIES_TLS_KEY_FILE` | – | Serve HTTPS with this certificate and key (PEM) |
 | `ADVISORIES_TLS_AUTO` | `false` | Serve HTTPS with an authority and a certificate the service makes in `tls/` of the data directory; excludes the two settings above |
 | `ADVISORIES_TLS_NAMES` | – | Addresses and host names clients use, separated by commas; they go into that certificate, together with `localhost`, `127.0.0.1` and `::1` |
@@ -61,10 +64,16 @@ port 443:
 storage.googleapis.com
 www.cisa.gov
 epss.empiricalsecurity.com
+api.osv.dev
+api.github.com
 ```
 
-and to `api.osv.dev` when `ADVISORIES_UPSTREAM=true`. Redirects are followed
-only to these hosts. An admin key sees the list that applies to the running
+The first three are where the mirror comes from. `api.osv.dev` and
+`api.github.com` are asked only for questions about source repositories
+(`ADVISORIES_REPOSITORIES`, on by default; with it off, `api.osv.dev` is used
+only when `ADVISORIES_UPSTREAM=true`). Of such a question only a repository's
+owner and name, checked against GitHub's rules for names, become part of a
+path, on these fixed hosts. Redirects are followed only to these hosts. An admin key sees the list that applies to the running
 configuration as `data_hosts` in `GET /v1/status`. No request can make the
 service connect anywhere else: URLs inside requests, BOMs or OSV records are
 never fetched.

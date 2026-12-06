@@ -533,6 +533,30 @@
         "title": "ReportAnswer",
         "type": "object"
       },
+      "RepositoryAdvisories": {
+        "properties": {
+          "advisories": {
+            "description": "GitHub's published repository security advisories, as GitHub writes them (its REST API, `GET /repos/{owner}/{repo}/security-advisories`); at most 100.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Advisories",
+            "type": "array"
+          },
+          "repository": {
+            "description": "`owner/name`, as asked.",
+            "title": "Repository",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "advisories"
+        ],
+        "title": "RepositoryAdvisories",
+        "type": "object"
+      },
       "Severity": {
         "properties": {
           "level": {
@@ -1446,6 +1470,123 @@
         "summary": "Report",
         "tags": [
           "report"
+        ]
+      }
+    },
+    "/v1/repositories/github/{owner}/{name}/advisories": {
+      "get": {
+        "description": "The security advisories GitHub publishes for a repository, as GitHub writes\nthem. Kept for `repository_cache` seconds; a repository GitHub does not know has\nnone.",
+        "operationId": "repository_advisories_v1_repositories_github__owner___name__advisories_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryAdvisories"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not a GitHub owner and name."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No key, or a key that is not valid."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Rate limit reached; see `Retry-After`."
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Switched off."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "GitHub did not answer."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "GitHub's limit; see `Retry-After`."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Repository Advisories",
+        "tags": [
+          "repositories"
         ]
       }
     },

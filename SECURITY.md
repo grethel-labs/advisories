@@ -24,9 +24,12 @@ In short:
 - Every endpoint except `/healthz` and `/readyz` needs an API key. Keys are
   stored as SHA-256 hashes.
 - The service connects only to its configured data hosts
-  (`storage.googleapis.com`, `www.cisa.gov`, `epss.empiricalsecurity.com`, and
-  `api.osv.dev` when forwarding is switched on). It never fetches a URL that
-  came in a request.
+  (`storage.googleapis.com`, `www.cisa.gov`, `epss.empiricalsecurity.com`, and,
+  for questions about source repositories, `api.osv.dev` and `api.github.com`;
+  `ADVISORIES_REPOSITORIES=false` leaves those two out unless forwarding is
+  switched on). It never fetches a URL that came in a request; of a question
+  about a repository only its owner and name, checked against GitHub's rules,
+  become part of a path on those fixed hosts.
 - Downloaded archives and bundles are treated as untrusted input.
 - Without TLS settings the service speaks plain HTTP. With
   `ADVISORIES_TLS_AUTO=true` it serves HTTPS with an authority and certificate
