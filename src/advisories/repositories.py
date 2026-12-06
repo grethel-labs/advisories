@@ -53,10 +53,6 @@ class _Kept:
     etag: str = ""
 
 
-def valid_repository(owner: str, name: str) -> bool:
-    return bool(_OWNER.match(owner)) and bool(_NAME.match(name)) and name not in (".", "..")
-
-
 class Repositories:
     def __init__(
         self,
@@ -156,10 +152,12 @@ class Repositories:
         """The published security advisories of a GitHub repository, as GitHub writes
         them, and ``upstream`` or ``cache``. A repository GitHub does not know has none.
         """
-        if not valid_repository(owner, name):
-            raise RepositoryError(
-                400, "invalid_repository", "not a GitHub owner and repository name"
-            )
+        # Checked here, on the values that go into the URL path, so that no other
+        # path of GitHub's API can be asked for.
+        if not _OWNER.fullmatch(owner):
+            raise RepositoryError(400, "invalid_repository", "not a GitHub owner name")
+        if not _NAME.fullmatch(name) or name in (".", ".."):
+            raise RepositoryError(400, "invalid_repository", "not a GitHub repository name")
         key = f"github {owner.lower()}/{name.lower()}"
         kept = self._get(key)
         if kept is not None and self._fresh(kept):
