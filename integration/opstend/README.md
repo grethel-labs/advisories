@@ -119,7 +119,9 @@ tried with OpsTend itself.
 | `GET /readyz` (no key) | 200 once every configured ecosystem is loaded, 503 before |
 | `GET /v1/status` | age of the data per ecosystem and feed |
 | `POST /v1/report` | findings for a package list or a CycloneDX BOM; `coverage` says what could not be answered |
-| `POST /v1/query`, `POST /v1/querybatch`, `GET /v1/vulns/{id}` | OSV API v1 |
+| `POST /v1/query`, `POST /v1/querybatch`, `GET /v1/vulns/{id}` | OSV API v1; `/v1/query` with the ecosystem `GIT` gives OSV's records of an application's source repository at a tag |
+| `GET /v1/repositories/github/{owner}/{name}/advisories` | the security advisories GitHub publishes for an application's source repository |
+| `POST /v1/threats` | KEV and EPSS of the CVE ids of those advisories |
 | `POST /v1/refresh` (admin) | start a refresh |
 | `GET /metrics` | Prometheus text |
 

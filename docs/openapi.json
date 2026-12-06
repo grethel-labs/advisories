@@ -667,6 +667,66 @@
         "title": "StatusAnswer",
         "type": "object"
       },
+      "Threat": {
+        "properties": {
+          "cve": {
+            "title": "Cve",
+            "type": "string"
+          },
+          "epss": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EpssEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kev": {
+            "$ref": "#/components/schemas/KevEntry"
+          }
+        },
+        "required": [
+          "cve",
+          "kev",
+          "epss"
+        ],
+        "title": "Threat",
+        "type": "object"
+      },
+      "ThreatsAnswer": {
+        "properties": {
+          "threats": {
+            "items": {
+              "$ref": "#/components/schemas/Threat"
+            },
+            "title": "Threats",
+            "type": "array"
+          },
+          "updated": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "When the KEV and EPSS feeds were read",
+            "title": "Updated",
+            "type": "object"
+          }
+        },
+        "required": [
+          "threats",
+          "updated"
+        ],
+        "title": "ThreatsAnswer",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -1634,6 +1694,88 @@
         "summary": "Status",
         "tags": [
           "state"
+        ]
+      }
+    },
+    "/v1/threats": {
+      "post": {
+        "description": "KEV and EPSS of up to 1000 CVE ids, from the mirrored feeds: for flaws known\nfrom elsewhere, such as the advisories of a source repository.",
+        "operationId": "threats_v1_threats_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "cves": {
+                    "description": "CVE ids such as CVE-2024-3094",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 1000,
+                    "title": "Cves",
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "cves"
+                ],
+                "title": "ThreatsRequest",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreatsAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No key, or a key that is not valid."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid body."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Rate limit reached; see `Retry-After`."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Threats",
+        "tags": [
+          "report"
         ]
       }
     },

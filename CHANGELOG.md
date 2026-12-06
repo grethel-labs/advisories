@@ -43,6 +43,8 @@ The OpsTend adapter (`integration/opstend/adapter.yaml`, version 1.0.0) and
   new, `api.osv.dev` and `api.github.com`; the OpsTend adapter allows them. New
   error codes: `invalid_repository` (400), `upstream_limited` (503). Settings,
   routes and answers of 1.0 are unchanged.
+- `POST /v1/threats`: KEV and EPSS of up to 1,000 CVE ids from the mirrored feeds,
+  for flaws known from elsewhere (the advisories of a source repository).
 - The logo is redrawn to the rule set of the Grethel Labs service marks
   (`assets/brand/`, [docs/branding.md](docs/branding.md)). The README has diagrams
   drawn by excaliplant from `docs/diagrams/*.puml`; `scripts/render-diagrams.sh`

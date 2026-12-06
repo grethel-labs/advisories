@@ -7,6 +7,7 @@ import base64
 import binascii
 import json
 import logging
+import re
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -57,6 +58,8 @@ PAGE_BYTES = 32 * 1024 * 1024
 # How long a report waits for a free place before it is refused with 503.
 REPORT_WAIT_SECONDS = 60.0
 REPORT_RETRY_AFTER = "30"
+MAX_THREATS = 1000
+CVE_ID = re.compile(r"CVE-\d{4}-\d{4,7}")
 _MAX_FIELD = 1024
 _INVALID_ARGUMENT, _NOT_FOUND, _UNIMPLEMENTED, _UNAVAILABLE = 3, 5, 12, 14
 
@@ -425,6 +428,44 @@ class Service:
                     return JSONResponse(found, headers={SOURCE_HEADER: "upstream"})
         raise ApiError(404, "not_found", "Vulnerability not found", grpc=_NOT_FOUND)
 
+    # --- threats ---
+
+    def threats(self, body: Any) -> JSONResponse:
+        """KEV and EPSS of CVE ids, for flaws a caller learned of elsewhere (the
+        advisories of a source repository)."""
+        cves = body.get("cves") if isinstance(body, dict) else None
+        if (
+            not isinstance(cves, list)
+            or len(cves) > MAX_THREATS
+            or not all(isinstance(cve, str) and CVE_ID.fullmatch(cve) for cve in cves)
+        ):
+            raise ApiError(
+                422, "invalid_body",
+                f"cves: a list of at most {MAX_THREATS} CVE ids such as CVE-2024-3094",
+            )  # fmt: skip
+        unique = list(dict.fromkeys(cves))
+        with self.mirror.view() as view:
+            kev, epss, feeds = view.kev(unique), view.epss(unique), view.feeds()
+        epss_date = feeds["epss"].data_date if "epss" in feeds else None
+        threats = []
+        for cve in unique:
+            listed = kev.get(cve)
+            scored = epss.get(cve)
+            threats.append({
+                "cve": cve,
+                "kev": {
+                    "listed": listed is not None,
+                    "date_added": listed.date_added if listed else None,
+                    "due_date": listed.due_date if listed else None,
+                    "ransomware": bool(listed and listed.ransomware),
+                },
+                "epss": None if scored is None else {
+                    "score": scored.score, "percentile": scored.percentile, "date": epss_date,
+                },
+            })  # fmt: skip
+        updated = {name: feeds[name].updated if name in feeds else None for name in ("kev", "epss")}
+        return JSONResponse({"threats": threats, "updated": updated})
+
     # --- report ---
 
     def report(self, body: Any, accept: str, key: Key) -> Response:
@@ -772,6 +813,17 @@ def create_app(
         them. Kept for `repository_cache` seconds; a repository GitHub does not know has
         none."""
         return service.repository_advisories(owner, name)
+
+    @app.post(
+        "/v1/threats", tags=["report"], response_model=schemas.ThreatsAnswer,
+        responses={**_ERRORS, 422: {"model": schemas.Error, "description": "Invalid body."}},
+        openapi_extra=_body_schema(schemas.ThreatsRequest),
+    )  # fmt: skip
+    async def threats(request: Request, key: Key = Depends(authenticate)) -> Response:
+        """KEV and EPSS of up to 1000 CVE ids, from the mirrored feeds: for flaws known
+        from elsewhere, such as the advisories of a source repository."""
+        body = await _read_json(request, 64 * 1024, status=422, grpc=None)
+        return await run_in_threadpool(service.threats, body)
 
     @app.post(
         "/v1/report", tags=["report"], response_model=schemas.ReportAnswer,

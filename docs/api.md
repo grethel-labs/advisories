@@ -36,6 +36,7 @@ between releases of one major version is in [compatibility.md](compatibility.md)
 | `POST /v1/querybatch` | OSV API v1: ids and modification times for many queries | read |
 | `GET /v1/vulns/{id}` | OSV API v1: one record | read |
 | `POST /v1/report` | Findings for a package list or a CycloneDX BOM, with KEV and EPSS | read |
+| `POST /v1/threats` | KEV and EPSS of CVE ids known from elsewhere ([threats](#post-v1threats)) | read |
 | `GET /v1/repositories/github/{owner}/{name}/advisories` | The security advisories GitHub publishes for a repository ([repositories](#repositories)) | read |
 | `GET /v1/status` | Age and size of the mirrored data | read (more detail with admin) |
 | `POST /v1/refresh` | Start a refresh now | admin |
@@ -64,7 +65,7 @@ Every error has the body
 | 413 | `body_too_large` | the body exceeds `max_body_bytes` (default 16 MiB) |
 | 413 | `too_many_packages` | `/v1/report`: more packages than `max_report_packages` (default 20,000) |
 | 415 | `unsupported_encoding` | the request body is compressed |
-| 422 | `invalid_body` | `/v1/report`: the body does not have the documented form |
+| 422 | `invalid_body` | `/v1/report`, `/v1/threats`: the body does not have the documented form |
 | 422 | `invalid_request` | the request does not fit the endpoint in another way |
 | 429 | `rate_limited` | more than `rate_limit_per_minute` requests for this key; `Retry-After` gives the seconds to wait |
 | 501 | `not_mirrored` | OSV endpoints: the ecosystem is not mirrored and forwarding is off |
@@ -369,6 +370,35 @@ packages). KEV and EPSS are in `properties` named `advisories:kev:*` and
 not null), and the feeds in `advisories:feed:kev` and `advisories:feed:epss`
 with the value `updated=…; data_date=…` (each part only when it is not null),
 or `loaded=false`.
+
+## `POST /v1/threats`
+
+KEV and EPSS of up to 1,000 CVE ids, from the mirrored feeds: for flaws a caller
+learned of elsewhere, such as the advisories of a source repository, which carry
+no KEV or EPSS of their own.
+
+```
+POST /v1/threats
+{"cves": ["CVE-2024-3094", "CVE-2021-44228"]}
+```
+
+```json
+{
+  "threats": [
+    {"cve": "CVE-2024-3094",
+     "kev": {"listed": true, "date_added": "2024-04-01", "due_date": "2024-04-22", "ransomware": false},
+     "epss": {"score": 0.85, "percentile": 0.99, "date": "2026-12-02"}},
+    {"cve": "CVE-2021-44228", "kev": {"listed": false, "date_added": null, "due_date": null, "ransomware": false},
+     "epss": null}
+  ],
+  "updated": {"kev": "2026-12-02T06:00:00Z", "epss": "2026-12-02T06:00:00Z"}
+}
+```
+
+Each id is answered once, in the order sent. `epss` is null for an id without a
+score; `updated` says when each feed was read (null before the first time). An
+id that is not of the form `CVE-YYYY-NNNN`, or more than 1,000, is `invalid_body`
+(422). Nothing is asked of a source.
 
 ## `GET /v1/status`
 

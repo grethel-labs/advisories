@@ -108,6 +108,21 @@ class EpssEntry(BaseModel):
     date: str | None
 
 
+class ThreatsRequest(BaseModel):
+    cves: list[str] = Field(max_length=1000, description="CVE ids such as CVE-2024-3094")
+
+
+class Threat(BaseModel):
+    cve: str
+    kev: KevEntry
+    epss: EpssEntry | None
+
+
+class ThreatsAnswer(BaseModel):
+    threats: list[Threat]
+    updated: dict[str, str | None] = Field(description="When the KEV and EPSS feeds were read")
+
+
 class Finding(BaseModel):
     package: FindingPackage
     id: str
