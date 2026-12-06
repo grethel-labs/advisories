@@ -1,4 +1,5 @@
-"""Bringing the mirror up to date: OSV exports per ecosystem, KEV and EPSS."""
+"""Bringing the mirror up to date: OSV exports per ecosystem, the Arch Linux security
+tracker, KEV and EPSS."""
 
 from __future__ import annotations
 
@@ -16,13 +17,14 @@ from urllib.parse import quote
 
 import httpx
 
-from advisories import feeds, log
+from advisories import arch, feeds, log
 from advisories.config import Config
 from advisories.download import DownloadError, Fetcher, make_client
+from advisories.ecosystems import ARCH_LINUX
 from advisories.importer import ArchiveError, apply_changes, import_archive
 from advisories.progress import Progress
 from advisories.store import Feed, Mirror, Source
-from advisories.timeutil import age_seconds, to_ns
+from advisories.timeutil import age_seconds, now_iso, to_ns
 
 # Changes this much older than the newest known record are looked at again, to
 # catch records that reached the export out of order.
@@ -166,11 +168,56 @@ def _load_changes(
     return applied
 
 
+def fetch_arch_archive(fetcher: Fetcher, config: Config, target: Path) -> tuple[int, str]:
+    """Download the Arch Linux security tracker and write it as an archive of OSV
+    records (advisories.arch). Returns the number of records and the SHA-256 of the
+    tracker's document."""
+    content, _ = fetcher.read(config.arch_tracker_url, arch.MAX_TRACKER_BYTES)
+    assert content is not None  # asked without a validator
+    return arch.write_archive(content, target, now_iso())
+
+
+def _refresh_arch(
+    mirror: Mirror, fetcher: Fetcher, config: Config, *, full: bool,
+    progress: Progress | None,
+) -> str:  # fmt: skip
+    """The tracker is one small document without a validator: it is read whole every
+    time and loaded when it changed. A document with fewer than half the records held
+    is refused, like KEV and EPSS, unless the refresh is a full one."""
+    source = mirror.source(ARCH_LINUX)
+    archive = config.work_dir / f"{ARCH_LINUX}.zip"
+    try:
+        count, digest = fetch_arch_archive(fetcher, config, archive)
+        if source.loaded and not full and digest == source.object_version:
+            mirror.note_attempt(ARCH_LINUX, None, current=True)
+            return "current"
+        if source.loaded and not full and count < source.records / 2:
+            raise feeds.FeedError(
+                f"Arch Linux tracker: the new document has {count} usable groups, fewer than "
+                f"half of the {source.records} held, so the held ones are kept. If the "
+                "tracker really shrank, take it with `advisories refresh --full`"
+            )
+        result = import_archive(
+            mirror, ARCH_LINUX, archive, work_dir=config.work_dir, object_version=digest,
+            on_progress=progress.phase if progress is not None else None,
+        )  # fmt: skip
+    finally:
+        archive.unlink(missing_ok=True)
+    mirror.checkpoint()
+    log.event(
+        "ecosystem loaded", ecosystem=ARCH_LINUX, records=result.records,
+        packages=result.groups, skipped=result.skipped,
+    )  # fmt: skip
+    return "full"
+
+
 def refresh_source(
     mirror: Mirror, fetcher: Fetcher, config: Config, name: str, *, full: bool = False,
     progress: Progress | None = None,
 ) -> str:  # fmt: skip
     """Update one ecosystem. Returns ``full``, ``incremental`` or ``current``."""
+    if name == ARCH_LINUX:
+        return _refresh_arch(mirror, fetcher, config, full=full, progress=progress)
     source = mirror.source(name)
     age = age_seconds(source.full_load)
     if full or not source.loaded or age is None or age > config.full_reload_interval:

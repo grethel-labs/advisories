@@ -16,8 +16,8 @@ from advisories.config import Config, load_config
 ROOT = Path(__file__).parent.parent
 OPSTEND = ROOT / "integration" / "opstend"
 DATA_HOSTS = [
-    "storage.googleapis.com", "www.cisa.gov", "epss.empiricalsecurity.com", "api.osv.dev",
-    "api.github.com",
+    "storage.googleapis.com", "www.cisa.gov", "epss.empiricalsecurity.com",
+    "security.archlinux.org", "api.osv.dev", "api.github.com",
 ]  # fmt: skip
 # pinned by tag and digest: OpsTend runs a system service only from an image named by digest
 IMAGE = re.compile(r"ghcr\.io/grethel-labs/advisories:(\d+\.\d+\.\d+)@sha256:[0-9a-f]{64}")

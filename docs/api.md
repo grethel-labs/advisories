@@ -178,7 +178,7 @@ Request, list form:
 ```
 
 Each package is either `{ecosystem, name, version}` (OSV ecosystem names, with
-suffix where OSV uses one) or `{purl}`. A CycloneDX JSON BOM (has
+suffix where OSV uses one, or `Arch Linux` for the packages of Arch Linux) or `{purl}`. A CycloneDX JSON BOM (has
 `bomFormat: "CycloneDX"`) is accepted instead of this object.
 
 Answer, status 200 (default `Accept: application/json`):

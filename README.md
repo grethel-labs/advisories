@@ -97,22 +97,26 @@ More requests are in [examples/requests.sh](examples/requests.sh).
 | OSV records per ecosystem (`all.zip`, `modified_id.csv`, single records) | OSV data exports | `storage.googleapis.com` |
 | Known Exploited Vulnerabilities | CISA | `www.cisa.gov` |
 | EPSS scores | FIRST | `epss.empiricalsecurity.com` |
+| Arch Linux advisory groups (AVG), as the ecosystem `Arch Linux` | Arch Linux security tracker (`issues/all.json`); OSV has no Arch Linux data | `security.archlinux.org` |
 
-These three hosts are what the mirror comes from. For questions about a source
+These four hosts are what the mirror comes from. For questions about a source
 repository (OSV's records of a git repository at a tag, and the security
 advisories GitHub publishes for a repository; on by default,
 `ADVISORIES_REPOSITORIES`) it asks `api.osv.dev` and `api.github.com` and
-keeps each answer for six hours. Those five hosts are everything it connects
+keeps each answer for six hours. Those six hosts are everything it connects
 to. With `ADVISORIES_UPSTREAM=true` it also forwards queries for ecosystems
 that are not mirrored to `api.osv.dev`.
 
 Default ecosystems: Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux, Red Hat,
-SUSE, openSUSE, PyPI, npm, Go, crates.io, Maven, RubyGems, NuGet, Packagist.
+SUSE, openSUSE, PyPI, npm, Go, crates.io, Maven, RubyGems, NuGet, Packagist, Arch Linux.
+`Arch Linux` is not an OSV ecosystem: its records are made from the tracker's
+groups and compared the way pacman compares versions.
 
 ## In an OpsTend fleet
 
 OpsTend fills its **Vulnerability data** slot (`provides: [vulnerability-data]`) with this
-service; without it OpsTend asks osv.dev, the CISA KEV catalog and EPSS itself. The
+service, its only source of vulnerability data: a new OpsTend installation sets it up by
+itself, and without it OpsTend says since when there is no data. The
 catalog of OpsTend 1.0 carries the adapter of release 1.0.0. OpsTend installs the
 container, puts the address it reaches it at into the setting `names`, reads address and
 authority with the action `connection` and trusts only that authority. Its security scan

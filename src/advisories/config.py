@@ -11,7 +11,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from advisories.ecosystems import DEFAULT_ECOSYSTEMS, KNOWN_ECOSYSTEMS, SUPPORTED_ECOSYSTEMS
+from advisories.ecosystems import (
+    ARCH_LINUX,
+    DEFAULT_ECOSYSTEMS,
+    KNOWN_ECOSYSTEMS,
+    SUPPORTED_ECOSYSTEMS,
+)
 from advisories.tls import TlsError, check_name
 
 ENV_PREFIX = "ADVISORIES_"
@@ -44,6 +49,8 @@ class Config:
         "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
     )
     epss_url: str = "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"
+    # The Arch Linux security tracker, for the ecosystem "Arch Linux" (advisories.arch).
+    arch_tracker_url: str = "https://security.archlinux.org/issues/all.json"
     # Forward queries for ecosystems that are not mirrored to the OSV API.
     upstream: bool = False
     upstream_url: str = "https://api.osv.dev"
@@ -100,6 +107,8 @@ class Config:
     def data_hosts(self) -> list[str]:
         """Every host this configuration makes the service connect to."""
         urls = [self.osv_base_url, self.kev_url, self.epss_url]
+        if ARCH_LINUX in self.ecosystems:
+            urls.append(self.arch_tracker_url)
         if self.upstream or self.repositories:
             urls.append(self.upstream_url)
         if self.repositories:
@@ -166,13 +175,18 @@ def _check(config: Config) -> None:
         raise ConfigError("ecosystems: at least one ecosystem is needed")
     for ecosystem in config.ecosystems:
         if ecosystem not in KNOWN_ECOSYSTEMS:
-            raise ConfigError(f"ecosystems: {ecosystem!r} is not an OSV ecosystem name")
+            raise ConfigError(
+                f"ecosystems: {ecosystem!r} is not an OSV ecosystem name, nor {ARCH_LINUX!r}"
+            )
         if ecosystem not in SUPPORTED_ECOSYSTEMS:
             raise ConfigError(
                 f"ecosystems: {ecosystem!r} cannot be mirrored, its version ordering is not "
                 f"implemented (possible: {', '.join(sorted(SUPPORTED_ECOSYSTEMS))})"
             )
-    for name in ("osv_base_url", "kev_url", "epss_url", "upstream_url", "github_api_url"):
+    for name in (
+        "osv_base_url", "kev_url", "epss_url", "arch_tracker_url", "upstream_url",
+        "github_api_url",
+    ):  # fmt: skip
         parts = urlsplit(getattr(config, name))
         if parts.scheme not in ("https", "http") or not parts.hostname:
             raise ConfigError(f"{name}: not an http(s) URL")

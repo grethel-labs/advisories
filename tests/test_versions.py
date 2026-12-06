@@ -10,6 +10,7 @@ import pytest
 from advisories.versions import (
     InvalidVersion,
     Ordering,
+    alpm,
     apk,
     dpkg,
     maven,
@@ -32,6 +33,7 @@ TABLES: dict[str, Ordering] = {
     "rubygems": rubygems.ORDERING,
     "nuget": semver.NUGET,
     "packagist": packagist.ORDERING,
+    "alpm": alpm.ORDERING,
 }
 SIGN = {"<": -1, "=": 0, ">": 1}
 

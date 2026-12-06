@@ -32,6 +32,7 @@ The code is in `src/advisories/`:
 | `ecosystems.py`, `index.py`, `engine.py` | Which records affect a package version |
 | `store.py`, `importer.py` | The SQLite mirror and loading archives into it |
 | `download.py`, `refresh.py`, `feeds.py` | Fetching from the data hosts; KEV and EPSS parsing |
+| `arch.py` | The Arch Linux security tracker (`security.archlinux.org`), checked strictly and turned into OSV-shaped records of the ecosystem `Arch Linux` |
 | `bundle.py` | Export and import for hosts without network |
 | `purl.py`, `cyclonedx.py`, `report.py`, `severity.py`, `cvss.py`, `summary.py` | `/v1/report` |
 | `api.py`, `schemas.py`, `limits.py`, `metrics.py`, `keys.py` | The HTTP interface |

@@ -24,7 +24,8 @@ In short:
 - Every endpoint except `/healthz` and `/readyz` needs an API key. Keys are
   stored as SHA-256 hashes.
 - The service connects only to its configured data hosts
-  (`storage.googleapis.com`, `www.cisa.gov`, `epss.empiricalsecurity.com`, and,
+  (`storage.googleapis.com`, `www.cisa.gov`, `epss.empiricalsecurity.com`,
+  `security.archlinux.org` while `Arch Linux` is mirrored, and,
   for questions about source repositories, `api.osv.dev` and `api.github.com`;
   `ADVISORIES_REPOSITORIES=false` leaves those two out unless forwarding is
   switched on). It never fetches a URL that came in a request; of a question
