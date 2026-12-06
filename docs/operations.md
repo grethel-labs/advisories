@@ -89,6 +89,40 @@ In a container: `docker exec <container> advisories key add NAME`.
 - The server reads the key store on every request, so adding and revoking keys
   takes effect at once.
 - The last active admin key is revoked only with `--force`.
+- Keys are compared by their SHA-256 digests with `hmac.compare_digest`,
+  against every active key, so that the time does not tell which key matched.
+  A revoked, an unknown and a malformed key get the same 401, which names
+  neither the key nor any key name. Keys are not written to the log: requests
+  are logged with the key's name.
+
+### Keys for applications
+
+An orchestrator that wires an application to the service makes one key per
+application. Three details of the commands are made for that:
+
+```sh
+advisories key add --scope read -- NAME
+advisories key revoke --scope read --if-exists -- NAME
+advisories key list
+```
+
+- `key add` prints the key alone on the first line of the standard output
+  (the confirmation goes to standard error). `--` ends the options, so that a
+  name is never taken for one. A name is 1 to 64 letters, digits, dots, dashes
+  or underscores and does not start with a dash.
+- `key revoke --scope read` refuses a key of another scope and leaves it as it
+  is, so that a client's revoke cannot switch off an operator's key.
+  `--if-exists` makes a repeated revoke, and the revoke of a name that does not
+  exist, succeed (exit code 0), so that a caller can repeat it until it knows
+  that it was heard. Without the two options `key revoke` behaves as before
+  and reports both cases with exit code 2.
+- `key list` shows name, scope, creation time and state, never a key or a
+  digest.
+
+A read key can use every endpoint except `POST /v1/refresh`, which needs the
+admin scope. The OpsTend adapter offers the first two commands as the actions
+`client-key-add` and `client-key-revoke`; see
+[integration/opstend](../integration/opstend/README.md#keys-for-applications).
 
 ### The first key, without a shell
 

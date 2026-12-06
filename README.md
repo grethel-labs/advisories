@@ -138,7 +138,7 @@ The adapter, the key and what a client calls: [integration/opstend](integration/
 advisories serve                         run the HTTP service and the scheduled refresh
 advisories refresh [--full] [--ecosystem NAME]
 advisories status [--json]
-advisories key add NAME [--scope read|admin] | list | revoke NAME [--force]
+advisories key add NAME [--scope read|admin] | list | revoke NAME [--force] [--scope read|admin] [--if-exists]
 advisories bundle export FILE | import FILE [--manifest-sha256 HEX]
 advisories query ECOSYSTEM NAME [VERSION] | --purl PURL [--json]
 advisories connection                    address and certificate authority for clients, as JSON

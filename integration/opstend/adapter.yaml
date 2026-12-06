@@ -106,6 +106,24 @@ actions:
     help: Shows names, scopes and state. Keys themselves are stored as hashes and cannot be shown.
     service: server
     command: [advisories, key, list]
+  # The next two are run by OpsTend for an application that uses this service
+  # ("uses" in the application's adapter), with the application's name appended
+  # as the last argument; nobody runs them by hand. "--" ends the options, so
+  # the name can never be taken as one.
+  - id: client-key-add
+    label: Make a read-only key for a client
+    help: >-
+      Makes a key with the scope read for the client named by the last argument and
+      prints it on the first line, once. Only its hash is kept.
+    service: server
+    command: [advisories, key, add, --scope, read, --]
+  - id: client-key-revoke
+    label: Switch off the key of a client
+    help: >-
+      Switches off the read key of the client named by the last argument, without a
+      restart. Repeating it, or naming no key, is not an error. Keys with another scope stay.
+    service: server
+    command: [advisories, key, revoke, --scope, read, --if-exists, --]
 
 backup_paths: []
 update: minor
@@ -120,5 +138,10 @@ notes:
     until that is done /readyz answers 503 and queries answer 503.
   - >-
     Its data can be downloaded again, so it is not part of the backups. Keys
-    made by hand with "advisories key add NAME" are stored in the same volume
-    and are lost with it.
+    made by hand with "advisories key add NAME" or for an application by the
+    actions "client-key-add" and "client-key-revoke" are stored in the same
+    volume and are lost with it.
+  - >-
+    The actions "client-key-add" and "client-key-revoke" need an image later
+    than 1.0.0: that of 1.0.0 has no "--scope" and no "--if-exists" for
+    "key revoke".
