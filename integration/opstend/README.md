@@ -15,7 +15,7 @@ and trusts only that authority (`vulndata.py` of OpsTend). What was tried on
 machines run by OpsTend, with the adapters of 0.2.0 and 0.3.0, is in
 [docs/differences.md](../../docs/differences.md#tried-by-hand-only). Older
 OpsTend versions, such as v0.42.3, carry their own copy of the adapter of
-release 0.2.0 (plain HTTP on port 8080); the images of 0.3.0 and 1.0.0 run
+release 0.2.0 (plain HTTP on port 8080); the images of 0.3.0, 1.0.0 and 1.1.0 run
 that copy unchanged: without `ADVISORIES_TLS_AUTO` they serve plain HTTP on
 8080 as before. [What OpsTend needs](#what-opstend-needs) lists what a client
 of this form has to do.
@@ -103,9 +103,9 @@ image, with the application's name as the last argument:
 - The keys are in the volume, which is not backed up. When the volume is
   lost, the keys are gone, the service answers 401 to them, and OpsTend makes
   new ones.
-- Both actions need an image later than 1.0.0: the image of 1.0.0 has no
+- Both actions need the image of 1.1.0 or later: the image of 1.0.0 has no
   `--scope` and no `--if-exists` for `key revoke`. The adapter in this
-  repository names the image of 1.0.0 until a release carries the change.
+  repository names the image of 1.1.0.
 - Run by hand, an action without a name fails with a usage error.
 
 What was tried: the commands and the HTTP interface in the tests
@@ -131,7 +131,7 @@ Shapes and errors are in [docs/api.md](../../docs/api.md).
 
 ## Points to know
 
-- **Tag and digest.** The image reference has the form `…:1.0.0@sha256:…`;
+- **Tag and digest.** The image reference has the form `…:1.1.0@sha256:…`;
   OpsTend runs a system service only from an image named by digest. OpsTend
   v0.35.2 and v0.37.4 kept only the digest of such a reference and offered no
   updates for it. From v0.39.0 on OpsTend keeps the tag as well
@@ -234,4 +234,4 @@ there. For the slot `vulnerability-data`, with the provider `managed`:
 
 The minimum OpsTend version for this adapter is the first one with steps 1
 to 4. An OpsTend without them keeps working with its own copy of the 0.2.0
-adapter, also when it updates the image to 0.3.0 or 1.0.0.
+adapter, also when it updates the image to 0.3.0, 1.0.0 or 1.1.0.

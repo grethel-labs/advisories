@@ -2,7 +2,7 @@
 # Source: https://github.com/grethel-labs/advisories (integration/opstend/adapter.yaml)
 id: advisories
 name: Advisories
-version: "1.0.0"
+version: "1.1.0"
 description: >-
   Answers which known vulnerabilities affect a list of packages, from a local
   mirror of OSV, CISA KEV and FIRST EPSS data.
@@ -12,7 +12,7 @@ provides: [vulnerability-data]
 
 services:
   - name: server
-    image: ghcr.io/grethel-labs/advisories:1.0.0@sha256:6cd47d4d63f567f293ece858f5a3b9642261a9e279e1d3352d7e30c4af44805b
+    image: ghcr.io/grethel-labs/advisories:1.1.0@sha256:0c65a2a3866e4fe42239d1d605bbad94313a837512f505c9b9f505033633cfca
     # HTTPS only: the service makes its own authority and certificate at the first
     # start and keeps them in the volume. Plain HTTP is not published.
     # 8444, not 8443: OpsTend itself listens on 8443 on the hosts it runs on.
@@ -149,6 +149,6 @@ notes:
     actions "client-key-add" and "client-key-revoke" are stored in the same
     volume and are lost with it.
   - >-
-    The actions "client-key-add" and "client-key-revoke" need an image later
-    than 1.0.0: that of 1.0.0 has no "--scope" and no "--if-exists" for
+    The actions "client-key-add" and "client-key-revoke" need the image of
+    1.1.0 or later: that of 1.0.0 has no "--scope" and no "--if-exists" for
     "key revoke".

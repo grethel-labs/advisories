@@ -8,7 +8,7 @@
 # the volume. Until that is done GET /readyz answers 503.
 services:
   advisories:
-    image: ghcr.io/grethel-labs/advisories:1.0.0@sha256:6cd47d4d63f567f293ece858f5a3b9642261a9e279e1d3352d7e30c4af44805b
+    image: ghcr.io/grethel-labs/advisories:1.1.0@sha256:0c65a2a3866e4fe42239d1d605bbad94313a837512f505c9b9f505033633cfca
     restart: unless-stopped
     user: "10001:10001"
     read_only: true
