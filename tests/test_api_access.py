@@ -105,6 +105,7 @@ def test_status_shows_more_to_admin_keys(api: Api) -> None:
     full = api.client.get("/v1/status", headers=api.admin).json()
     assert full["data_hosts"] == [
         "storage.googleapis.com", "www.cisa.gov", "epss.empiricalsecurity.com",
+        "api.osv.dev", "api.github.com",
     ]  # fmt: skip
     assert full["keys"] == 2
     assert full["mirror_bytes"] > 0

@@ -20,6 +20,7 @@ from advisories.api import create_app
 from advisories.config import Config, read_initial_key
 from advisories.keys import KeyStore
 from advisories.refresh import RefreshBusy, run_refresh
+from advisories.repositories import Repositories
 from advisories.store import Mirror
 from advisories.timeutil import age_seconds, now_iso
 from advisories.upstream import Upstream
@@ -226,8 +227,18 @@ def serve(config: Config) -> None:
     upstream = (
         Upstream(config.upstream_url, timeout=config.http_timeout) if config.upstream else None
     )
+    repositories = (
+        Repositories(
+            config.upstream_url, config.github_api_url,
+            keep_seconds=config.repository_cache, timeout=config.http_timeout,
+        )
+        if config.repositories
+        else None
+    )  # fmt: skip
     refresher = Refresher(config)
-    app = create_app(config, mirror, keys, upstream=upstream, refresher=refresher)
+    app = create_app(
+        config, mirror, keys, upstream=upstream, refresher=refresher, repositories=repositories
+    )
     settings = uvicorn.Config(
         app,
         host=config.host,
@@ -250,6 +261,7 @@ def serve(config: Config) -> None:
         tls=config.tls_mode,
         ecosystems=list(config.ecosystems),
         upstream=config.upstream,
+        repositories=config.repositories,
         data_hosts=config.data_hosts(),
     )
     # uvicorn shuts down on SIGTERM and SIGINT and then delivers the signal again.
@@ -266,5 +278,7 @@ def serve(config: Config) -> None:
         refresher.stop()
         if upstream is not None:
             upstream.close()
+        if repositories is not None:
+            repositories.close()
         mirror.close()
         keys.close()

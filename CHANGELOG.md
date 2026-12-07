@@ -4,6 +4,52 @@ Versions follow [Semantic Versioning](https://semver.org/). Releases below 1.0
 were pre-releases. What stays the same between releases of one major version
 is in [docs/compatibility.md](docs/compatibility.md).
 
+## 1.1.0 - 2026-12-07
+
+A minor release: it adds to the interface in
+[docs/compatibility.md](docs/compatibility.md) and changes nothing that was
+there; `tests/fixtures/compatibility/1.0.json` still passes. New for an
+operator: a default ecosystem (`Arch Linux`, about 1 MB) and three outbound
+hosts (`security.archlinux.org`, `api.osv.dev`, `api.github.com`), which the
+OpsTend adapter allows.
+
+- Keys for applications that an orchestrator wires to the service:
+  `advisories key revoke` takes `--scope` (only a key of that scope is
+  revoked, any other is refused) and `--if-exists` (a revoked or unknown key
+  is not an error), `key add` flushes the key before it confirms on standard
+  error, and the OpsTend adapter has the actions `client-key-add` and
+  `client-key-revoke`. Without the new options the commands behave as before.
+  The actions need an image later than 1.0.0. See
+  `integration/opstend/README.md`.
+- The ecosystem `Arch Linux`, mirrored by default: OSV has no Arch Linux data,
+  so the service reads the Arch Linux security tracker
+  (`ADVISORIES_ARCH_TRACKER_URL`, `security.archlinux.org/issues/all.json`),
+  checks its shape strictly (a document it does not know is refused and the
+  data held stays, as is a document with fewer than half the records held),
+  turns every group that affects a version into an OSV-shaped record (`AVG-…`,
+  the CVE ids as aliases, the tracker's severity) and compares versions as
+  pacman does (`alpm_pkg_vercmp`). Reports, queries, coverage and bundles
+  treat it like every other ecosystem. The OpsTend adapter mirrors it and may
+  reach `security.archlinux.org`.
+- Questions about source repositories, on by default (`ADVISORIES_REPOSITORIES`):
+  `POST /v1/query` with the ecosystem `GIT` gives api.osv.dev's records of a git
+  repository at a tag, and `GET /v1/repositories/github/{owner}/{name}/advisories`
+  the security advisories GitHub publishes for a repository. Neither is mirrored:
+  the service asks api.osv.dev and api.github.com, keeps each answer for
+  `ADVISORIES_REPOSITORY_CACHE` (six hours) and gives a kept answer when the source
+  cannot be reached. `GET /v1/status` has `repositories`. Two outbound hosts are
+  new, `api.osv.dev` and `api.github.com`; the OpsTend adapter allows them. New
+  error codes: `invalid_repository` (400), `upstream_limited` (503). Settings,
+  routes and answers of 1.0 are unchanged.
+- `POST /v1/threats`: KEV and EPSS of up to 1,000 CVE ids from the mirrored feeds,
+  for flaws known from elsewhere (the advisories of a source repository).
+- The logo is redrawn to the rule set of the Grethel Labs service marks
+  (`assets/brand/`, [docs/branding.md](docs/branding.md)). The README has diagrams
+  drawn by excaliplant from `docs/diagrams/*.puml`; `scripts/render-diagrams.sh`
+  renders them and `tests/test_diagrams.py` checks that they match their sources.
+  `integration/opstend/README.md` names OpsTend 0.47.0, which carries the adapter of
+  1.0.0.
+
 ## 1.0.0 - 2026-12-05
 
 The first stable release. The service is the one of 0.3.0; its answers,
@@ -22,23 +68,6 @@ The OpsTend adapter (`integration/opstend/adapter.yaml`, version 1.0.0) and
   every setting is in `docs/operations.md`.
 - `SECURITY.md`: fixes are made for the newest release of the newest major
   version.
-
-## Unreleased
-
-- Keys for applications that an orchestrator wires to the service:
-  `advisories key revoke` takes `--scope` (only a key of that scope is
-  revoked, any other is refused) and `--if-exists` (a revoked or unknown key
-  is not an error), `key add` flushes the key before it confirms on standard
-  error, and the OpsTend adapter has the actions `client-key-add` and
-  `client-key-revoke`. Without the new options the commands behave as before.
-  The actions need an image later than 1.0.0. See
-  `integration/opstend/README.md`.
-- The logo is redrawn to the rule set of the Grethel Labs service marks
-  (`assets/brand/`, [docs/branding.md](docs/branding.md)). The README has diagrams
-  drawn by excaliplant from `docs/diagrams/*.puml`; `scripts/render-diagrams.sh`
-  renders them and `tests/test_diagrams.py` checks that they match their sources.
-  `integration/opstend/README.md` names OpsTend 0.47.0, which carries the adapter of
-  1.0.0.
 - The OpsTend adapter runs the service with HTTPS only (`ADVISORIES_TLS_AUTO`,
   port 8444, plain HTTP not published), has the setting `names` for the
   addresses in the certificate and the action `connection`, which prints the

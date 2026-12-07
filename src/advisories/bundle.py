@@ -24,8 +24,15 @@ import httpx
 from advisories import __version__, feeds, log
 from advisories.config import Config
 from advisories.download import Fetcher, make_client
+from advisories.ecosystems import ARCH_LINUX
 from advisories.importer import import_archive
-from advisories.refresh import MAX_EPSS_DOWNLOAD, MAX_KEV_BYTES, refresh_lock, source_url
+from advisories.refresh import (
+    MAX_EPSS_DOWNLOAD,
+    MAX_KEV_BYTES,
+    fetch_arch_archive,
+    refresh_lock,
+    source_url,
+)
 from advisories.store import Mirror
 from advisories.timeutil import now_iso, to_ns
 from advisories.versions import ORDERINGS
@@ -90,7 +97,13 @@ def export_bundle(
     try:
         for ecosystem in config.ecosystems:
             path = work / f"{ecosystem}.zip"
-            fetcher.fetch(source_url(config, ecosystem, "all.zip"), path, config.max_download_bytes)
+            if ecosystem == ARCH_LINUX:
+                # Not from OSV: the tracker, turned into the same kind of archive.
+                fetch_arch_archive(fetcher, config, path)
+            else:
+                fetcher.fetch(
+                    source_url(config, ecosystem, "all.zip"), path, config.max_download_bytes
+                )
             files.append((f"osv/{ecosystem}.zip", path, ecosystem))
             log.event("bundle member fetched", member=f"osv/{ecosystem}.zip")
         for name, url, limit in (

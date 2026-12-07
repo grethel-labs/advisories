@@ -124,10 +124,18 @@ def test_keys_survive_reopening(tmp_path: Path) -> None:
 def test_defaults() -> None:
     config = load_config(env={})
     assert config.ecosystems == DEFAULT_ECOSYSTEMS
-    assert len(config.ecosystems) == 16
+    assert len(config.ecosystems) == 17
+    assert config.ecosystems[-1] == "Arch Linux"
     assert (config.host, config.port, config.upstream) == ("127.0.0.1", 8080, False)
+    assert (config.repositories, config.repository_cache) == (True, 6 * 3600)
     assert config.data_hosts() == [
         "storage.googleapis.com", "www.cisa.gov", "epss.empiricalsecurity.com",
+        "security.archlinux.org", "api.osv.dev", "api.github.com",
+    ]  # fmt: skip
+    closed = load_config(env={"ADVISORIES_REPOSITORIES": "false"})
+    assert closed.data_hosts() == [
+        "storage.googleapis.com", "www.cisa.gov", "epss.empiricalsecurity.com",
+        "security.archlinux.org",
     ]  # fmt: skip
     assert config.mirror_path == Path("data/mirror.db")
     assert "initial_key=" not in repr(config)
@@ -149,7 +157,7 @@ def test_environment(tmp_path: Path) -> None:
     assert config.ecosystems == ("Debian", "PyPI", "npm")
     assert (config.port, config.upstream, config.refresh_interval) == (9000, True, 1800)
     assert config.data_dir == tmp_path
-    assert config.data_hosts()[-1] == "api.osv.dev"
+    assert "api.osv.dev" in config.data_hosts()
     assert read_initial_key(config) == "k" * 48
     assert "kkkk" not in repr(config)
 

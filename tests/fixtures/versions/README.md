@@ -8,3 +8,7 @@ The `*-generated.txt` files are stored gzip-compressed.
 Each line is `<version> <operator> <version>` with `<`, `>` or `=`. Lines that
 start with `#` or `//` are comments. osv.dev matches versions with this
 library, so these tables define the behaviour this service has to reproduce.
+
+`alpm-versions.txt` is not from osv-scalibr: it holds the cases of pacman's
+`test/util/vercmptest.sh` and a few versions from the Arch Linux security
+tracker, for the ordering of the ecosystem `Arch Linux` (`versions/alpm.py`).

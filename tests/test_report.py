@@ -807,3 +807,25 @@ def test_cyclonedx_answer_carries_the_day(aging: Api) -> None:
     properties = {p["name"]: p["value"] for p in response.json()["metadata"]["properties"]}
     assert properties["advisories:coverage:Debian:10"].endswith("; newest=2024-06-15")
     assert "newest" not in properties["advisories:coverage:unmapped:generic"]
+
+
+def test_threats_say_kev_and_epss_of_cve_ids_known_from_elsewhere(api: Api) -> None:
+    body = {"cves": ["CVE-2099-0008", "CVE-2099-0001", "CVE-2099-7777", "CVE-2099-0008"]}
+    response = api.client.post("/v1/threats", json=body, headers=api.read)
+    assert response.status_code == 200, response.text
+    answer = response.json()
+    by_cve = {threat["cve"]: threat for threat in answer["threats"]}
+    assert list(by_cve) == ["CVE-2099-0008", "CVE-2099-0001", "CVE-2099-7777"], "each once"
+    assert by_cve["CVE-2099-0008"]["kev"] == {
+        "listed": True, "date_added": "2026-11-20", "due_date": "2026-12-11", "ransomware": True,
+    }  # fmt: skip
+    assert by_cve["CVE-2099-0008"]["epss"] == {"score": 0.91234, "percentile": 0.998,
+                                               "date": EPSS_DATE}  # fmt: skip
+    assert not by_cve["CVE-2099-0001"]["kev"]["listed"]
+    assert by_cve["CVE-2099-7777"]["epss"] is None
+    assert set(answer["updated"]) == {"kev", "epss"}
+    wrongs: list[Any] = [{"cves": ["not-a-cve"]}, {"cves": ["CVE-2099-0001"] * 1001}, [], {}]
+    for wrong in wrongs:
+        refused = api.client.post("/v1/threats", json=wrong, headers=api.read)
+        assert refused.status_code == 422, wrong
+    assert api.client.post("/v1/threats", json=body).status_code == 401

@@ -533,6 +533,30 @@
         "title": "ReportAnswer",
         "type": "object"
       },
+      "RepositoryAdvisories": {
+        "properties": {
+          "advisories": {
+            "description": "GitHub's published repository security advisories, as GitHub writes them (its REST API, `GET /repos/{owner}/{repo}/security-advisories`); at most 100.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Advisories",
+            "type": "array"
+          },
+          "repository": {
+            "description": "`owner/name`, as asked.",
+            "title": "Repository",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "advisories"
+        ],
+        "title": "RepositoryAdvisories",
+        "type": "object"
+      },
       "Severity": {
         "properties": {
           "level": {
@@ -643,6 +667,66 @@
         "title": "StatusAnswer",
         "type": "object"
       },
+      "Threat": {
+        "properties": {
+          "cve": {
+            "title": "Cve",
+            "type": "string"
+          },
+          "epss": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EpssEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kev": {
+            "$ref": "#/components/schemas/KevEntry"
+          }
+        },
+        "required": [
+          "cve",
+          "kev",
+          "epss"
+        ],
+        "title": "Threat",
+        "type": "object"
+      },
+      "ThreatsAnswer": {
+        "properties": {
+          "threats": {
+            "items": {
+              "$ref": "#/components/schemas/Threat"
+            },
+            "title": "Threats",
+            "type": "array"
+          },
+          "updated": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "When the KEV and EPSS feeds were read",
+            "title": "Updated",
+            "type": "object"
+          }
+        },
+        "required": [
+          "threats",
+          "updated"
+        ],
+        "title": "ThreatsAnswer",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -699,7 +783,7 @@
     },
     "summary": "Known vulnerabilities for lists of packages, from a local mirror of OSV data.",
     "title": "advisories",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -1449,6 +1533,123 @@
         ]
       }
     },
+    "/v1/repositories/github/{owner}/{name}/advisories": {
+      "get": {
+        "description": "The security advisories GitHub publishes for a repository, as GitHub writes\nthem. Kept for `repository_cache` seconds; a repository GitHub does not know has\nnone.",
+        "operationId": "repository_advisories_v1_repositories_github__owner___name__advisories_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryAdvisories"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not a GitHub owner and name."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No key, or a key that is not valid."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Rate limit reached; see `Retry-After`."
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Switched off."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "GitHub did not answer."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "GitHub's limit; see `Retry-After`."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Repository Advisories",
+        "tags": [
+          "repositories"
+        ]
+      }
+    },
     "/v1/status": {
       "get": {
         "description": "Age and size of the mirrored data. Keys with the admin scope see more.",
@@ -1493,6 +1694,88 @@
         "summary": "Status",
         "tags": [
           "state"
+        ]
+      }
+    },
+    "/v1/threats": {
+      "post": {
+        "description": "KEV and EPSS of up to 1000 CVE ids, from the mirrored feeds: for flaws known\nfrom elsewhere, such as the advisories of a source repository.",
+        "operationId": "threats_v1_threats_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "cves": {
+                    "description": "CVE ids such as CVE-2024-3094",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 1000,
+                    "title": "Cves",
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "cves"
+                ],
+                "title": "ThreatsRequest",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreatsAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No key, or a key that is not valid."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid body."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Rate limit reached; see `Retry-After`."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Threats",
+        "tags": [
+          "report"
         ]
       }
     },

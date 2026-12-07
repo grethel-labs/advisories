@@ -1,0 +1,69 @@
+# The cases of pacman's test/util/vercmptest.sh (GPL-2.0-or-later, the pacman
+# developers), written as "<version> <operator> <version>": what libalpm's
+# alpm_pkg_vercmp answers, and so what pacman and the Arch Linux security
+# tracker mean by "older".
+# all similar length, no pkgrel
+1.5.0 = 1.5.0
+1.5.1 > 1.5.0
+# mixed length
+1.5.1 > 1.5
+# with pkgrel, simple
+1.5.0-1 = 1.5.0-1
+1.5.0-1 < 1.5.0-2
+1.5.0-1 < 1.5.1-1
+1.5.0-2 < 1.5.1-1
+# with pkgrel, mixed lengths
+1.5-1 < 1.5.1-1
+1.5-2 < 1.5.1-1
+1.5-2 < 1.5.1-2
+# mixed pkgrel inclusion
+1.5 = 1.5-1
+1.5-1 = 1.5
+1.1-1 = 1.1
+1.0-1 < 1.1
+1.1-1 > 1.0
+# alphanumeric versions
+1.5b-1 < 1.5-1
+1.5b < 1.5
+1.5b-1 < 1.5
+1.5b < 1.5.1
+# from the manpage
+1.0a < 1.0alpha
+1.0alpha < 1.0b
+1.0b < 1.0beta
+1.0beta < 1.0rc
+1.0rc < 1.0
+# going crazy? alpha-dotted versions
+1.5.a > 1.5
+1.5.b > 1.5.a
+1.5.1 > 1.5.b
+# alpha dots and dashes
+1.5.b-1 = 1.5.b
+1.5-1 < 1.5.b
+# same/similar content, differing separators
+2.0 = 2_0
+2.0_a = 2_0.a
+2.0a < 2.0.a
+2___a > 2_a
+# epoch included version comparisons
+0:1.0 = 0:1.0
+0:1.0 < 0:1.1
+1:1.0 > 0:1.0
+1:1.0 > 0:1.1
+1:1.0 < 2:1.1
+# epoch + sometimes present pkgrel
+1:1.0 > 0:1.0-1
+1:1.0-1 > 0:1.1-1
+# epoch included on one version
+0:1.0 = 1.0
+0:1.1 > 1.0
+0:1.1 = 1.1
+1:1.1 > 1.1
+# versions of the Arch Linux security tracker
+8.3.0-1 < 8.4.0-1
+8.19.0-1 > 8.4.0-1
+1.1.1.o-1 < 1.1.1.p-1
+1.1.1.k-1 < 1.1.1.l-1
+1.9.4.p2-2 < 1.9.5.p2-1
+2.43+r5+g856c426a7534-1 < 2.44+r78+gfcfb867c58ab-1
+1:2.0-1 > 3.0-1

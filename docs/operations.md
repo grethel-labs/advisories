@@ -26,14 +26,17 @@ the prefix. The environment wins over the file.
 | `ADVISORIES_DATA_DIR` | `data` (`/data` in the image) | The only place the service writes: `mirror.db`, `keys.db`, `refresh.lock`, `tmp/` for downloads and the progress of a running refresh, and `tls/` with `ADVISORIES_TLS_AUTO` |
 | `ADVISORIES_HOST` | `127.0.0.1` (`0.0.0.0` in the image) | Address to listen on |
 | `ADVISORIES_PORT` | `8080` | Port to listen on |
-| `ADVISORIES_ECOSYSTEMS` | the sixteen listed in the README | OSV ecosystem names, separated by commas |
+| `ADVISORIES_ECOSYSTEMS` | the seventeen listed in the README | OSV ecosystem names, and `Arch Linux` (the Arch Linux security tracker), separated by commas |
 | `ADVISORIES_REFRESH_INTERVAL` | `6h` | Time between refreshes while serving (`90s`, `30m`, `6h`, `7d` or seconds); `0` switches the schedule off |
 | `ADVISORIES_FULL_RELOAD_INTERVAL` | `7d` | Age after which an ecosystem is loaded from its full archive again |
 | `ADVISORIES_INCREMENTAL_MAX_RECORDS` | `5000` | More changed records than this turn an incremental update into a full load |
 | `ADVISORIES_INITIAL_KEY_FILE` | – | File with a key to install at start as the admin key `initial` |
 | `ADVISORIES_INITIAL_KEY` | – | The same as a value. Use one of the two |
 | `ADVISORIES_UPSTREAM` | `false` | Forward queries for ecosystems that are not mirrored to `ADVISORIES_UPSTREAM_URL` |
-| `ADVISORIES_UPSTREAM_URL` | `https://api.osv.dev` | OSV API used when forwarding is on |
+| `ADVISORIES_UPSTREAM_URL` | `https://api.osv.dev` | OSV API used when forwarding is on, and for questions about git repositories |
+| `ADVISORIES_REPOSITORIES` | `true` | Answer questions about source repositories: OSV's records of a git repository at a tag (`POST /v1/query` with the ecosystem `GIT`) and the security advisories GitHub publishes for a repository ([api](api.md#repositories)) |
+| `ADVISORIES_GITHUB_API_URL` | `https://api.github.com` | GitHub's REST API, for those advisories |
+| `ADVISORIES_REPOSITORY_CACHE` | `6h` | How long an answer about a repository is kept before the source is asked again; when the source cannot be reached, a kept answer is given |
 | `ADVISORIES_TLS_CERT_FILE`, `ADVISORIES_TLS_KEY_FILE` | – | Serve HTTPS with this certificate and key (PEM) |
 | `ADVISORIES_TLS_AUTO` | `false` | Serve HTTPS with an authority and a certificate the service makes in `tls/` of the data directory; excludes the two settings above |
 | `ADVISORIES_TLS_NAMES` | – | Addresses and host names clients use, separated by commas; they go into that certificate, together with `localhost`, `127.0.0.1` and `::1` |
@@ -46,7 +49,7 @@ the prefix. The environment wins over the file.
 | `ADVISORIES_MAX_DOWNLOAD_BYTES` | `8589934592` | Largest archive that is downloaded or unpacked |
 | `ADVISORIES_LOG_LEVEL` | `info` | `debug`, `info`, `warning` or `error` |
 | `ADVISORIES_LOG_FORMAT` | `json` | `json` or `text` |
-| `ADVISORIES_OSV_BASE_URL`, `ADVISORIES_KEV_URL`, `ADVISORIES_EPSS_URL` | the public sources | Where the data comes from; change them only to point at an own copy |
+| `ADVISORIES_OSV_BASE_URL`, `ADVISORIES_KEV_URL`, `ADVISORIES_EPSS_URL`, `ADVISORIES_ARCH_TRACKER_URL` | the public sources | Where the data comes from; change them only to point at an own copy |
 
 An ecosystem can be mirrored when its version ordering is implemented;
 `advisories serve` names the possible ones when it refuses a name. Removing an
@@ -61,10 +64,18 @@ port 443:
 storage.googleapis.com
 www.cisa.gov
 epss.empiricalsecurity.com
+security.archlinux.org
+api.osv.dev
+api.github.com
 ```
 
-and to `api.osv.dev` when `ADVISORIES_UPSTREAM=true`. Redirects are followed
-only to these hosts. An admin key sees the list that applies to the running
+The first four are where the mirror comes from (`security.archlinux.org` only
+while `Arch Linux` is one of the ecosystems). `api.osv.dev` and
+`api.github.com` are asked only for questions about source repositories
+(`ADVISORIES_REPOSITORIES`, on by default; with it off, `api.osv.dev` is used
+only when `ADVISORIES_UPSTREAM=true`). Of such a question only a repository's
+owner and name, checked against GitHub's rules for names, become part of a
+path, on these fixed hosts. Redirects are followed only to these hosts. An admin key sees the list that applies to the running
 configuration as `data_hosts` in `GET /v1/status`. No request can make the
 service connect anywhere else: URLs inside requests, BOMs or OSV records are
 never fetched.
@@ -358,5 +369,8 @@ The service is Apache-2.0. The data it mirrors keeps the terms of its sources:
   (<https://www.cisa.gov/sites/default/files/licenses/kev/license.txt>).
 - EPSS scores are published by FIRST; its terms are at
   <https://www.first.org/epss/>.
+- The Arch Linux security tracker (<https://security.archlinux.org/>) states no
+  licence for its data; it is published by the Arch Linux security team for
+  anyone to read.
 
 The repository contains no mirrored data.

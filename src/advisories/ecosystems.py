@@ -6,6 +6,9 @@ import re
 
 from advisories.versions import ORDERINGS
 
+# The ecosystem this service fills from the Arch Linux security tracker (advisories.arch).
+ARCH_LINUX = "Arch Linux"
+
 # Ecosystem names of the OSV schema (validation/schema.json of ossf/osv-schema,
 # read on 2026-12-03). A query for a name outside this list is a client error.
 KNOWN_ECOSYSTEMS = frozenset(
@@ -18,6 +21,9 @@ KNOWN_ECOSYSTEMS = frozenset(
         "opam", "openEuler", "openSUSE", "OSS-Fuzz", "Packagist", "Photon OS", "Pub", "PyPI",
         "Raspberry Pi OS", "Red Hat", "Red Hat Lightwell", "Rocky Linux", "Root", "RubyGems",
         "SUSE", "SwiftURL", "TuxCare", "Ubuntu", "vcpkg", "VSCode", "Wolfi", "WordPress", "GIT",
+        # Not in the OSV schema: this service's copy of the Arch Linux security tracker
+        # (advisories.arch), which OSV does not carry.
+        "Arch Linux",
     }
 )  # fmt: skip
 
@@ -26,7 +32,7 @@ SUPPORTED_ECOSYSTEMS = frozenset(ORDERINGS)
 
 DEFAULT_ECOSYSTEMS: tuple[str, ...] = (
     "Debian", "Ubuntu", "Alpine", "Rocky Linux", "AlmaLinux", "Red Hat", "SUSE", "openSUSE",
-    "PyPI", "npm", "Go", "crates.io", "Maven", "RubyGems", "NuGet", "Packagist",
+    "PyPI", "npm", "Go", "crates.io", "Maven", "RubyGems", "NuGet", "Packagist", "Arch Linux",
 )  # fmt: skip
 
 # osv.dev matches these two only against the enumerated versions of a record

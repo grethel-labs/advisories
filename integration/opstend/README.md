@@ -6,8 +6,10 @@ outbound access to the three data hosts only, and HTTPS only: the service makes
 its own certificate authority and certificate in the volume, and the action
 `connection` gives a client the address and that authority.
 
-OpsTend 1.0 carries this adapter (release 1.0.0) in its catalog and runs
-it as its vulnerability data service in this form: it fills the setting
+OpsTend 1.0 carries this adapter (release 1.0.0) in its catalog; release 1.1.0
+adds the ecosystem Arch Linux, the outbound hosts of the repository questions
+and the actions `client-key-add` and `client-key-revoke`. OpsTend runs it as
+its vulnerability data service in this form: it fills the setting
 `names`, reads the address and the authority with the action `connection`
 and trusts only that authority (`vulndata.py` of OpsTend). What was tried on
 machines run by OpsTend, with the adapters of 0.2.0 and 0.3.0, is in
@@ -42,7 +44,7 @@ What the service answers is held to OpsTend's contract for the slot
 | Port | 8444, HTTPS only, `exposure: lan`; plain HTTP is not published. Not 8443: OpsTend listens there on its own hosts and places no application that publishes it |
 | TLS | `ADVISORIES_TLS_AUTO=true`: authority and certificate made at the first start, kept in the volume under `tls/`; the setting `names` (`ADVISORIES_TLS_NAMES`) puts the host's addresses into the certificate |
 | Volume | `data` at `/data`, not in backups: the mirror is downloaded again, the first key comes from the secret at every start |
-| Outbound | `storage.googleapis.com`, `www.cisa.gov`, `epss.empiricalsecurity.com` |
+| Outbound | `storage.googleapis.com`, `www.cisa.gov`, `epss.empiricalsecurity.com`, `security.archlinux.org`; for questions about source repositories `api.osv.dev` and `api.github.com` |
 | Resources | 2 CPUs, 1,024 MB memory, 8 GB disk |
 | Health and tests | a TCP connection to 8444: OpsTend's checks speak plain HTTP, which this port does not answer |
 | Actions | show the connection data (`advisories connection`), refresh now, show the mirror's state, list keys, make and switch off a client's read key (`client-key-add`, `client-key-revoke`) |
@@ -119,7 +121,9 @@ tried with OpsTend itself.
 | `GET /readyz` (no key) | 200 once every configured ecosystem is loaded, 503 before |
 | `GET /v1/status` | age of the data per ecosystem and feed |
 | `POST /v1/report` | findings for a package list or a CycloneDX BOM; `coverage` says what could not be answered |
-| `POST /v1/query`, `POST /v1/querybatch`, `GET /v1/vulns/{id}` | OSV API v1 |
+| `POST /v1/query`, `POST /v1/querybatch`, `GET /v1/vulns/{id}` | OSV API v1; `/v1/query` with the ecosystem `GIT` gives OSV's records of an application's source repository at a tag |
+| `GET /v1/repositories/github/{owner}/{name}/advisories` | the security advisories GitHub publishes for an application's source repository |
+| `POST /v1/threats` | KEV and EPSS of the CVE ids of those advisories |
 | `POST /v1/refresh` (admin) | start a refresh |
 | `GET /metrics` | Prometheus text |
 

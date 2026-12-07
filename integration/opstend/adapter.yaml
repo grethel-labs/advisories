@@ -55,10 +55,12 @@ settings:
   - name: ecosystems
     label: Ecosystems to mirror
     type: string
-    default: "Debian,Ubuntu,Alpine,Rocky Linux,AlmaLinux,Red Hat,SUSE,openSUSE,PyPI,npm,Go,crates.io,Maven,RubyGems,NuGet,Packagist"
+    default: "Debian,Ubuntu,Alpine,Rocky Linux,AlmaLinux,Red Hat,SUSE,openSUSE,PyPI,npm,Go,crates.io,Maven,RubyGems,NuGet,Packagist,Arch Linux"
     env: ADVISORIES_ECOSYSTEMS
     service: server
-    help: OSV ecosystem names, separated by commas. Fewer ecosystems need less disk and time.
+    help: >-
+      OSV ecosystem names, and Arch Linux (from its security tracker), separated by
+      commas. Fewer ecosystems need less disk and time.
   - name: refresh_interval
     label: Time between refreshes
     type: string
@@ -75,6 +77,11 @@ network:
     - storage.googleapis.com
     - www.cisa.gov
     - epss.empiricalsecurity.com
+    # The ecosystem Arch Linux: the Arch Linux security tracker.
+    - security.archlinux.org
+    # Questions about source repositories (setting "repositories" of the service).
+    - api.osv.dev
+    - api.github.com
 
 tests:
   # OpsTend's tests speak plain HTTP or open a TCP connection; the port speaks HTTPS only.
