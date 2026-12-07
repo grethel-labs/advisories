@@ -6,6 +6,9 @@ is in [docs/compatibility.md](docs/compatibility.md).
 
 ## 1.1.0 - 2026-12-07
 
+The OpsTend adapter (`integration/opstend/adapter.yaml`, version 1.1.0) and
+`examples/compose.yaml` name the 1.1.0 image by tag and digest.
+
 A minor release: it adds to the interface in
 [docs/compatibility.md](docs/compatibility.md) and changes nothing that was
 there; `tests/fixtures/compatibility/1.0.json` still passes. New for an
