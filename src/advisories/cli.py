@@ -54,6 +54,16 @@ def _parser() -> argparse.ArgumentParser:
     revoke = key_commands.add_parser("revoke", help="switch a key off")
     revoke.add_argument("name")
     revoke.add_argument("--force", action="store_true", help="also if it is the last admin key")
+    revoke.add_argument(
+        "--scope",
+        choices=SCOPES,
+        help="only a key of this scope; another one is refused and stays active",
+    )
+    revoke.add_argument(
+        "--if-exists",
+        action="store_true",
+        help="not an error if the key is revoked already or does not exist",
+    )
 
     bundle = commands.add_parser("bundle", help="move the data to a host without network")
     bundle_commands = bundle.add_subparsers(dest="bundle_command", required=True, metavar="ACTION")
@@ -174,7 +184,7 @@ def _key(config: Config, arguments: argparse.Namespace) -> int:
     try:
         if arguments.key_command == "add":
             token = keys.add(arguments.name, arguments.scope)
-            print(token)
+            print(token, flush=True)
             print(
                 f"key {arguments.name!r} ({arguments.scope}) created; it is not stored and "
                 "cannot be shown again",
@@ -186,8 +196,18 @@ def _key(config: Config, arguments: argparse.Namespace) -> int:
                 state = f"revoked {key.revoked}" if key.revoked else "active"
                 print(f"{key.name:<24} {key.scope:<6} {key.created:<21} {state}")
         else:
-            keys.revoke(arguments.name, force=arguments.force)
-            print(f"key {arguments.name!r} revoked", file=sys.stderr)
+            done = keys.revoke(
+                arguments.name,
+                force=arguments.force,
+                scope=arguments.scope,
+                missing_ok=arguments.if_exists,
+            )
+            print(
+                f"key {arguments.name!r} revoked"
+                if done
+                else f"key {arguments.name!r} is not active",
+                file=sys.stderr,
+            )
     finally:
         keys.close()
     return 0

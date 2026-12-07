@@ -45,7 +45,7 @@ What the service answers is held to OpsTend's contract for the slot
 | Outbound | `storage.googleapis.com`, `www.cisa.gov`, `epss.empiricalsecurity.com` |
 | Resources | 2 CPUs, 1,024 MB memory, 8 GB disk |
 | Health and tests | a TCP connection to 8444: OpsTend's checks speak plain HTTP, which this port does not answer |
-| Actions | show the connection data (`advisories connection`), refresh now, show the mirror's state, list keys |
+| Actions | show the connection data (`advisories connection`), refresh now, show the mirror's state, list keys, make and switch off a client's read key (`client-key-add`, `client-key-revoke`) |
 | Updates | `update: minor` |
 
 Measured on one machine with the default ecosystems: the first load took
@@ -70,9 +70,47 @@ A new value at the next start replaces the key. The value needs at least 24
 characters and the service refuses to start with a shorter one; OpsTend
 v0.35.2 generates 48. Further keys for
 other clients are created inside the container with
-`advisories key add NAME [--scope admin]`; there is no adapter action for it,
-because actions take no arguments. Such keys live in the volume, which is not
-backed up.
+`advisories key add NAME [--scope admin]`. Such keys live in the volume, which
+is not backed up. For an application that OpsTend wires to the service the
+two actions below do it.
+
+## Keys for applications
+
+An application whose adapter says `uses: [{slot: vulnerability-data}]` gets
+the address and a key of its own without anybody typing them (OpsTend adapter
+field `uses`, pull request 193 of OpsTend). OpsTend makes the key through two
+actions of this adapter and runs each in a one-off container of the service's
+image, with the application's name as the last argument:
+
+| Action | Command | Result |
+| --- | --- | --- |
+| `client-key-add` | `advisories key add --scope read --` NAME | a key with the scope `read`, printed alone on the first line of the output; the service keeps only its hash |
+| `client-key-revoke` | `advisories key revoke --scope read --if-exists --` NAME | switches that key off and no other; the next request with it gets 401, no restart |
+
+- The key can query and report but cannot start a refresh or see the
+  administrator's part of the status; two applications have two keys, and
+  revoking one leaves the other.
+- `client-key-revoke` succeeds when the key is revoked already or does not
+  exist, so OpsTend can repeat it until the service answers. It refuses a key
+  with the admin scope.
+- A name is made of letters, digits, dots, dashes and underscores (OpsTend
+  uses lowercase letters, digits and dashes). Adding a name that exists, also a
+  revoked one, fails: a name is used once.
+- The key and its digest appear in no log and no error text. `list-keys` shows
+  names and states.
+- The keys are in the volume, which is not backed up. When the volume is
+  lost, the keys are gone, the service answers 401 to them, and OpsTend makes
+  new ones.
+- Both actions need an image later than 1.0.0: the image of 1.0.0 has no
+  `--scope` and no `--if-exists` for `key revoke`. The adapter in this
+  repository names the image of 1.0.0 until a release carries the change.
+- Run by hand, an action without a name fails with a usage error.
+
+What was tried: the commands and the HTTP interface in the tests
+(`tests/test_client_keys.py`: add, use, read scope against the refresh,
+revoke taking effect at once, two clients, the same 401 for revoked and
+unknown keys, constant-time comparison, no key in logs or errors). It was not
+tried with OpsTend itself.
 
 ## What a client calls
 

@@ -25,6 +25,14 @@ The OpsTend adapter (`integration/opstend/adapter.yaml`, version 1.0.0) and
 
 ## Unreleased
 
+- Keys for applications that an orchestrator wires to the service:
+  `advisories key revoke` takes `--scope` (only a key of that scope is
+  revoked, any other is refused) and `--if-exists` (a revoked or unknown key
+  is not an error), `key add` flushes the key before it confirms on standard
+  error, and the OpsTend adapter has the actions `client-key-add` and
+  `client-key-revoke`. Without the new options the commands behave as before.
+  The actions need an image later than 1.0.0. See
+  `integration/opstend/README.md`.
 - The logo is redrawn to the rule set of the Grethel Labs service marks
   (`assets/brand/`, [docs/branding.md](docs/branding.md)). The README has diagrams
   drawn by excaliplant from `docs/diagrams/*.puml`; `scripts/render-diagrams.sh`

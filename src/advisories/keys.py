@@ -89,8 +89,22 @@ class KeyStore:
             ).fetchall()
         return [Key(*row) for row in rows]
 
-    def revoke(self, name: str, *, force: bool = False) -> None:
-        """Switch a key off. The last active admin key goes only with ``force``."""
+    def revoke(
+        self,
+        name: str,
+        *,
+        force: bool = False,
+        scope: str | None = None,
+        missing_ok: bool = False,
+    ) -> bool:
+        """Switch a key off. The last active admin key goes only with ``force``.
+
+        With ``scope`` only a key of that scope is switched off; any other is refused and
+        stays as it is. With ``missing_ok`` a key that does not exist or is revoked
+        already is not an error, so that a caller can repeat the request until it knows
+        it was heard.
+        Returns whether a key was switched off now.
+        """
         with self._lock:
             db = self._db
             db.execute("BEGIN IMMEDIATE")
@@ -99,8 +113,18 @@ class KeyStore:
                     "SELECT scope, revoked FROM keys WHERE name = ?", (name,)
                 ).fetchone()
                 if row is None:
+                    if missing_ok:
+                        db.execute("ROLLBACK")
+                        return False
                     raise KeyError_(f"there is no key named {name!r}")
+                if scope is not None and row[0] != scope:
+                    raise KeyError_(
+                        f"key {name!r} has the scope {row[0]}, not {scope}; it is not revoked"
+                    )
                 if row[1] is not None:
+                    if missing_ok:
+                        db.execute("ROLLBACK")
+                        return False
                     raise KeyError_(f"key {name!r} is revoked already")
                 admins = db.execute(
                     "SELECT count(*) FROM keys WHERE scope = 'admin' AND revoked IS NULL"
@@ -112,6 +136,7 @@ class KeyStore:
                     )
                 db.execute("UPDATE keys SET revoked = ? WHERE name = ?", (now_iso(), name))
                 db.execute("COMMIT")
+                return True
             except BaseException:
                 db.execute("ROLLBACK")
                 raise
