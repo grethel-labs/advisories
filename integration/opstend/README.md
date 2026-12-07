@@ -6,8 +6,10 @@ outbound access to the three data hosts only, and HTTPS only: the service makes
 its own certificate authority and certificate in the volume, and the action
 `connection` gives a client the address and that authority.
 
-OpsTend 1.0 carries this adapter (release 1.0.0) in its catalog and runs
-it as its vulnerability data service in this form: it fills the setting
+OpsTend 1.0 carries this adapter (release 1.0.0) in its catalog; release 1.1.0
+adds the ecosystem Arch Linux, the outbound hosts of the repository questions
+and the actions `client-key-add` and `client-key-revoke`. OpsTend runs it as
+its vulnerability data service in this form: it fills the setting
 `names`, reads the address and the authority with the action `connection`
 and trusts only that authority (`vulndata.py` of OpsTend). What was tried on
 machines run by OpsTend, with the adapters of 0.2.0 and 0.3.0, is in

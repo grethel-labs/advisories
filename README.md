@@ -12,7 +12,7 @@ data for the ecosystems you choose, of the CISA Known Exploited Vulnerabilities 
 (KEV) and of the FIRST EPSS scores. Queries do not leave the host. OpsTend runs it as
 its vulnerability data service.
 
-**Status: 1.0.0.** What stays the same between releases:
+**Status: 1.1.0.** What stays the same between releases:
 [docs/compatibility.md](docs/compatibility.md). What was tried:
 
 - **Answers compared with api.osv.dev** on 17 package lists from 16 ecosystems: 19,090
@@ -117,7 +117,9 @@ groups and compared the way pacman compares versions.
 OpsTend fills its **Vulnerability data** slot (`provides: [vulnerability-data]`) with this
 service, its only source of vulnerability data: a new OpsTend installation sets it up by
 itself, and without it OpsTend says since when there is no data. The
-catalog of OpsTend 1.0 carries the adapter of release 1.0.0. OpsTend installs the
+catalog of OpsTend 1.0 carries the adapter of release 1.0.0 (release 1.1.0 adds the
+ecosystem Arch Linux, the questions about source repositories, KEV and EPSS for CVE ids
+known from elsewhere, and the actions that make a key for each client). OpsTend installs the
 container, puts the address it reaches it at into the setting `names`, reads address and
 authority with the action `connection` and trusts only that authority. Its security scan
 then sends the package lists of hosts and images to `/v1/report`.
