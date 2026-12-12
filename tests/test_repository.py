@@ -3,22 +3,19 @@
 from __future__ import annotations
 
 import re
-import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
 
-from advisories import __version__
-
 ROOT = Path(__file__).parent.parent
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 
 
 def steps(workflow: dict[str, Any]) -> list[dict[str, Any]]:
-    return [step for job in workflow["jobs"].values() for step in job["steps"]]
+    # a job that calls a reusable workflow has no steps of its own
+    return [step for job in workflow["jobs"].values() for step in job.get("steps", [])]
 
 
 def test_there_are_workflows() -> None:
@@ -36,7 +33,7 @@ def test_actions_are_pinned_by_commit(path: Path) -> None:
         assert re.fullmatch(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}", reference), reference
     # every pin names the release it stands for
     for line in path.read_text("utf-8").splitlines():
-        if "uses:" in line:
+        if "uses:" in line and "uses: ./" not in line:
             assert re.search(r"@[0-9a-f]{40} # v\d+\.\d+\.\d+$", line), line
 
 
@@ -57,7 +54,14 @@ def test_only_the_release_job_can_write_releases() -> None:
     ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text("utf-8"))
     assert all("permissions" not in job for job in ci["jobs"].values())
     release = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text("utf-8"))
-    assert release[True] == {"push": {"tags": ["v[0-9]+.[0-9]+.[0-9]+*"]}}
+    assert release[True] == {"push": {"branches": ["main"]}, "workflow_dispatch": None}
+    writers = {
+        name
+        for name, job in release["jobs"].items()
+        if job.get("permissions", {}).get("contents") == "write"
+    }
+    assert writers == {"publish"}
+    assert release["jobs"]["image"]["permissions"]["packages"] == "write"
     verify = yaml.safe_load((ROOT / ".github/workflows/verify-release.yml").read_text("utf-8"))
     assert list(verify[True]) == ["workflow_dispatch"]
     for job in verify["jobs"].values():
@@ -88,14 +92,16 @@ def test_base_images_are_pinned_by_digest() -> None:
     assert "\nUSER 10001:10001\n" in dockerfile
 
 
-def test_the_changelog_describes_this_version() -> None:
-    script = str(ROOT / "scripts" / "release_notes.py")
-    done = subprocess.run(
-        [sys.executable, script, __version__], capture_output=True, text=True, check=False
-    )
-    assert done.returncode == 0, done.stderr
-    assert done.stdout.strip()
-    missing = subprocess.run(
-        [sys.executable, script, "99.0.0"], capture_output=True, text=True, check=False
-    )
-    assert missing.returncode != 0
+def test_releases_come_from_main_with_the_shared_actions() -> None:
+    # The version comes from the commits on main (grethel-labs/.github release-plan);
+    # nothing is pushed or published on a manual run, and only after CI.
+    release = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text("utf-8"))
+    jobs = release["jobs"]
+    assert jobs["checks"]["uses"] == "./.github/workflows/ci.yml"
+    assert jobs["plan"]["needs"] == "checks"
+    plan = [s["uses"] for s in jobs["plan"]["steps"] if "uses" in s]
+    assert any(u.startswith("grethel-labs/.github/actions/release-plan@") for u in plan)
+    publish = [s["uses"] for s in jobs["publish"]["steps"] if "uses" in s]
+    assert any(u.startswith("grethel-labs/.github/actions/release-publish@") for u in publish)
+    assert "github.event_name == 'push'" in jobs["publish"]["if"]
+    assert jobs["image"]["env"]["PUBLISH"].count("github.event_name == 'push'") == 1

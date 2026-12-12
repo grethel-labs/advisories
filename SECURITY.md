@@ -43,9 +43,12 @@ that workflow. To check one:
 
 ```sh
 cosign verify ghcr.io/grethel-labs/advisories:<version>@<digest> \
-  --certificate-identity https://github.com/grethel-labs/advisories/.github/workflows/release.yml@refs/tags/v<version> \
+  --certificate-identity https://github.com/grethel-labs/advisories/.github/workflows/release.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
+
+Releases up to 1.1.0 were signed by the release workflow of their tag: for them the
+identity ends in `@refs/tags/v<version>` instead of `@refs/heads/main`.
 
 Each release has a CycloneDX SBOM of the linux/amd64 image attached. The SBOM
 (`cosign verify-attestation --type cyclonedx`) and the build provenance

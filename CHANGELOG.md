@@ -1,5 +1,11 @@
 # Changelog
 
+Releases are published by `.github/workflows/release.yml` on every merge to `main` that
+calls for one; the notes of each [GitHub release](https://github.com/grethel-labs/advisories/releases) are the changelog from
+then on, written from the Conventional Commit titles of the merged pull requests
+([rules](https://github.com/grethel-labs/.github/blob/main/actions/README.md)). This file
+keeps the history before that.
+
 Versions follow [Semantic Versioning](https://semver.org/). Releases below 1.0
 were pre-releases. What stays the same between releases of one major version
 is in [docs/compatibility.md](docs/compatibility.md).
