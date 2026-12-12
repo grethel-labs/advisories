@@ -65,7 +65,6 @@ has to be installed.
 | `scripts/benchmark.py` | Time `/v1/report` against a running service | no |
 | `scripts/export_openapi.py` | Write `docs/openapi.json` | no |
 | `scripts/make_fixture_site.py`, `scripts/smoke.py`, `scripts/image_smoke.sh` | The image test of CI | no |
-| `scripts/release_notes.py` | Cut one version out of `CHANGELOG.md` | no |
 
 Running the differential test:
 
@@ -76,18 +75,23 @@ uv run python scripts/differential.py --data-dir data --write docs/differential.
 
 ## Releases
 
-Versions follow [Semantic Versioning](https://semver.org/). To release:
+Versions follow [Semantic Versioning](https://semver.org/) and come from the commits:
+every merge to `main` runs `.github/workflows/release.yml` with the shared
+[grethel-labs release actions](https://github.com/grethel-labs/.github/blob/main/actions/README.md).
+A `feat:` title releases a new minor version, `fix:`, `perf:`, `security:` and
+`refactor:` a patch version, a breaking change (`feat!:` or a `BREAKING CHANGE:` footer)
+a new major version; other titles release nothing. The label `release:none` holds a
+merge back; `release:patch`, `release:minor` and `release:major` ask for at least that
+bump. A `Release-As: X.Y.Z` footer names the version.
 
-1. Set `__version__` in `src/advisories/__init__.py` and add a section
-   `## X.Y.Z - YYYY-MM-DD` to `CHANGELOG.md`. Merge to `main` and wait for CI.
-2. Tag that commit `vX.Y.Z` and push the tag.
-
-The release workflow refuses a tag that does not equal `__version__`, runs the
-checks and the image test again, pushes the image for linux/amd64 and
-linux/arm64 to `ghcr.io/grethel-labs/advisories:X.Y.Z`, signs it with cosign
-(keyless), attaches a CycloneDX SBOM and a provenance attestation, and creates
-the GitHub release with the changelog section as notes. Versions below 1.0 and
-versions with a suffix are marked as pre-releases. There is no `latest` tag.
+The workflow runs CI, writes the version into `src/advisories/__init__.py` of the build,
+runs the image test, pushes the image for linux/amd64 and linux/arm64 to
+`ghcr.io/grethel-labs/advisories:X.Y.Z`, signs it with cosign (keyless), attaches a
+CycloneDX SBOM and a provenance attestation, and creates the GitHub release with notes
+from the commits (hand-written notes in `docs/releases/X.Y.Z.md` come first) and the
+signed SBOM. The Git tag `v1` moves to the newest 1.x.y release. There is no `latest`
+image tag. A manual run of the workflow is a dry run: it builds and tests the image and
+publishes nothing.
 
 After a release, update the image reference (tag and digest) in
 `integration/opstend/adapter.yaml` and `examples/compose.yaml`, then start the

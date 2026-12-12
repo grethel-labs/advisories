@@ -67,14 +67,18 @@ jobs:
       - name: Check the signature and the SBOM attestation
         env:
           REF: ${{ env.IMAGE }}@${{ steps.image.outputs.digest }}
-          IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/release.yml@refs/tags/v${{ inputs.version }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
         run: |
-          cosign verify "$REF" --certificate-identity "$IDENTITY" \
+          # Releases up to 1.1.0 were signed by the release workflow of their tag,
+          # later ones by the release workflow on main.
+          identity="^https://github\\.com/${REPO}/\\.github/workflows/release\\.yml@refs/(heads/main|tags/v${VERSION//./\\.})\$"
+          cosign verify "$REF" --certificate-identity-regexp "$identity" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
-          echo "ok: the signature is from the release workflow of this version"
-          cosign verify-attestation "$REF" --type cyclonedx --certificate-identity "$IDENTITY" \
+          echo "ok: the signature is from the release workflow"
+          cosign verify-attestation "$REF" --type cyclonedx --certificate-identity-regexp "$identity" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
-          echo "ok: the CycloneDX SBOM attestation is from the release workflow of this version"
+          echo "ok: the CycloneDX SBOM attestation is from the release workflow"
       - name: Check the provenance attestation
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
