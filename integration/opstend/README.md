@@ -35,6 +35,16 @@ carries the adapter of release 0.2.0 unchanged as
 What the service answers is held to OpsTend's contract for the slot
 (`docs/reference/interfaces.md` of OpsTend) by `tests/test_opstend_contract.py`.
 
+## The release asset
+
+From release 1.1.1 on, every release carries this adapter as the asset
+`opstend-advisories.yaml`, so that OpsTend can follow the release. The file is
+`adapter.yaml` with exactly two lines changed by `scripts/adapter_asset.py`: `version` is
+the release version and `image` names the image just built by tag and digest. The release
+workflow checks the build provenance attestation of that digest and that the file names
+exactly it before anything is uploaded. `adapter.yaml` in the repository keeps the values
+of the last hand-pinned release; the asset is the file to use.
+
 ## What it sets up
 
 | | |

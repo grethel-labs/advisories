@@ -110,3 +110,17 @@ jobs:
               echo "note: $file on main names another image"
             fi
           done
+      - name: The release asset names this image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          # Releases from 1.1.1 on carry the adapter OpsTend follows them by.
+          mkdir "$RUNNER_TEMP/asset"
+          if gh release download "v$VERSION" --pattern opstend-advisories.yaml --dir "$RUNNER_TEMP/asset"; then
+            uv run python scripts/adapter_asset.py check "$VERSION" "$DIGEST" "$RUNNER_TEMP/asset/opstend-advisories.yaml"
+            echo "ok: opstend-advisories.yaml names $IMAGE:$VERSION@$DIGEST"
+          else
+            echo "note: v$VERSION has no opstend-advisories.yaml (releases before 1.1.1)"
+          fi
