@@ -157,6 +157,30 @@ jobs:
         with:
           name: sbom
           path: advisories-${{ env.VERSION }}.cdx.json
+      - name: Write the OpsTend adapter for this image
+        if: env.PUBLISH == 'true'
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir adapter
+          uv run python scripts/adapter_asset.py render "$VERSION" "$DIGEST" adapter/opstend-advisories.yaml
+      - name: The attestation is valid for the digest the adapter names
+        if: env.PUBLISH == 'true'
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Both checks use the digest the push step reported; a failure here stops the
+          # release before the adapter is uploaded or published.
+          gh attestation verify "oci://$IMAGE@$DIGEST" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+            --cert-oidc-issuer https://token.actions.githubusercontent.com
+          uv run python scripts/adapter_asset.py check "$VERSION" "$DIGEST" adapter/opstend-advisories.yaml
+      - if: env.PUBLISH == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: adapter
+          path: adapter/opstend-advisories.yaml
 
   publish:
     needs: [plan, image]
@@ -171,6 +195,10 @@ jobs:
         with:
           name: sbom
           path: sbom
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: adapter
+          path: adapter
       - name: Release notes with the image
         env:
           NOTES: ${{ needs.plan.outputs.notes }}
@@ -193,6 +221,9 @@ jobs:
             echo "  --certificate-oidc-issuer https://token.actions.githubusercontent.com"
             echo '```'
             echo
+            echo "The attached \`opstend-advisories.yaml\` is the OpsTend adapter for this image,"
+            echo "named by tag and digest; OpsTend follows the release by it."
+            echo
             echo "The attached \`advisories-$VERSION.cdx.json\` is the CycloneDX SBOM of the"
             echo "linux/amd64 image. It is also attached to the image as a signed attestation,"
             echo "next to the build provenance."
@@ -204,5 +235,7 @@ jobs:
           major-tag: ${{ needs.plan.outputs.major-tag }}
           prerelease: ${{ needs.plan.outputs.prerelease }}
           notes-file: ${{ runner.temp }}/notes.md
-          files: sbom/*.cdx.json
+          files: |
+            sbom/*.cdx.json
+            adapter/opstend-advisories.yaml
           title: advisories ${{ needs.plan.outputs.version }}
